@@ -137,6 +137,12 @@ export async function runMacro(macroId, params = {}, { preview = true } = {}) {
         resolvedParams[key] = params[key] ?? paramDef.default;
     }
 
+    // Insert macro_runs row FIRST (so execution_log FK resolves)
+    db.prepare(`
+    INSERT INTO macro_runs (id, macro_id, params, status, preview_result, undo_hints, created_at)
+    VALUES (?, ?, ?, 'running', '[]', '[]', ?)
+  `).run(runId, macroId, JSON.stringify(resolvedParams), now);
+
     // Execute steps
     const stepResults = [];
     const undoHints = [];
@@ -169,18 +175,14 @@ export async function runMacro(macroId, params = {}, { preview = true } = {}) {
         }
     }
 
-    // Store macro run
+    // Update macro_runs with final results
     db.prepare(`
-    INSERT INTO macro_runs (id, macro_id, params, status, preview_result, undo_hints, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    UPDATE macro_runs SET status = ?, preview_result = ?, undo_hints = ? WHERE id = ?
   `).run(
-        runId,
-        macroId,
-        JSON.stringify(resolvedParams),
         preview ? 'previewed' : 'executed',
         JSON.stringify(stepResults),
         JSON.stringify(undoHints),
-        now
+        runId
     );
 
     // Append to log file
