@@ -212,6 +212,7 @@ export default function Dashboard() {
                                 priority={task.priority}
                                 tags={task.tags || []}
                                 due={task.dueDate}
+                                status={task.status}
                                 onToggleComplete={async (id) => {
                                     await db.tasks.update(Number(id), { status: 'done' });
                                     setTasks((prev) => prev.filter((t) => String(t.id) !== id));

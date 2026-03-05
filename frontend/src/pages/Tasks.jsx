@@ -398,6 +398,7 @@ export default function Tasks() {
                                     tags={task.tags || []}
                                     due={task.dueDate}
                                     category={task.category}
+                                    status={task.status}
                                     onToggleComplete={toggleComplete}
                                 />
                             </div>
