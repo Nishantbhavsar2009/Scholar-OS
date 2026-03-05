@@ -1,0 +1,76 @@
+/**
+ * Bridge API Client
+ * Communicates with the local Mac bridge (Express server on port 3001).
+ * All network calls go through this module.
+ */
+
+const BRIDGE_URL = import.meta.env.VITE_BRIDGE_URL || 'http://localhost:3001';
+
+/**
+ * Check bridge health and OpenClaw availability.
+ * @returns {Promise<{status: string, openclaw_available: boolean}>}
+ */
+export async function checkBridgeHealth() {
+    try {
+        const res = await fetch(`${BRIDGE_URL}/health`);
+        if (!res.ok) throw new Error(`Bridge returned ${res.status}`);
+        return await res.json();
+    } catch (err) {
+        return { status: 'offline', openclaw_available: false, error: err.message };
+    }
+}
+
+/**
+ * Create a task via the bridge (stores in SQLite).
+ * @param {{ title: string, priority?: string, dueDate?: string, subject?: string }} task
+ */
+export async function createTask(task) {
+    const res = await fetch(`${BRIDGE_URL}/api/v1/task`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(task),
+    });
+    if (!res.ok) throw new Error(`Failed to create task: ${res.status}`);
+    return res.json();
+}
+
+/**
+ * Create an Apple Reminder via the bridge (preview mode by default).
+ * @param {{ title: string, dueDate?: string, list?: string, preview?: boolean }} reminder
+ */
+export async function createReminder(reminder) {
+    const res = await fetch(`${BRIDGE_URL}/api/v1/create-reminder`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...reminder, preview: reminder.preview ?? true }),
+    });
+    if (!res.ok) throw new Error(`Failed to create reminder: ${res.status}`);
+    return res.json();
+}
+
+/**
+ * Run a macro via the bridge.
+ * @param {{ macroId: string, params?: object, preview?: boolean }} payload
+ */
+export async function runMacro(payload) {
+    const res = await fetch(`${BRIDGE_URL}/api/v1/run-macro`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...payload, preview: payload.preview ?? true }),
+    });
+    if (!res.ok) throw new Error(`Failed to run macro: ${res.status}`);
+    return res.json();
+}
+
+/**
+ * Undo a previous macro run.
+ * @param {string} runId
+ */
+export async function undoMacro(runId) {
+    const res = await fetch(`${BRIDGE_URL}/api/v1/macro/${runId}/undo`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+    });
+    if (!res.ok) throw new Error(`Failed to undo macro: ${res.status}`);
+    return res.json();
+}

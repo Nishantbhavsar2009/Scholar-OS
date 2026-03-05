@@ -1,0 +1,21 @@
+{
+    "name": "scholar-os-bridge",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "nodemon bridge/index.js",
+        "start": "node bridge/index.js"
+    },
+    "dependencies": {
+        "express": "^5.1.0",
+        "better-sqlite3": "^11.8.0",
+        "dotenv": "^16.4.7",
+        "cors": "^2.8.5",
+        "morgan": "^1.10.0",
+        "uuid": "^11.1.0"
+    },
+    "devDependencies": {
+        "nodemon": "^3.1.9"
+    }
+}

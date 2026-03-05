@@ -1,0 +1,88 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* === Scholar OS Design Tokens === */
+:root {
+  --c-bg: #F4F0E4;
+  --c-card: #F9F7F2;
+  --c-teal: #44A194;
+  --c-blue: #537D96;
+  --c-coral: #EC8F8D;
+  --c-ink: #132A2F;
+  --c-muted: #64748B;
+  --c-border: rgba(83, 125, 150, 0.2);
+  --r-card: 16px;
+  --r-btn: 10px;
+}
+
+/* === Base Resets === */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background-color: var(--c-bg);
+  color: var(--c-ink);
+  overflow-x: hidden;
+}
+
+/* === Typography Utilities === */
+.font-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* === Card Styles === */
+.card {
+  background: var(--c-card);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-card);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+  transition: box-shadow 200ms ease-out;
+}
+
+.card:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+/* === Scrollbar Styling === */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(83, 125, 150, 0.2);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(83, 125, 150, 0.4);
+}
+
+/* === Page Transitions === */
+.page-enter {
+  animation: fade-in 0.3s ease-out;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* === Mobile Bottom Nav Glass === */
+.glass-nav {
+  background: rgba(244, 240, 228, 0.9);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}

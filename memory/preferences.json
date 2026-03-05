@@ -1,0 +1,12 @@
+{
+    "theme": "light",
+    "focusDuration": 25,
+    "breakDuration": 5,
+    "longBreakDuration": 15,
+    "sessionsBeforeLongBreak": 4,
+    "dailyStudyGoalMinutes": 240,
+    "notificationsEnabled": true,
+    "soundEnabled": true,
+    "bridgeUrl": "http://localhost:3001",
+    "openclawTestMode": true
+}

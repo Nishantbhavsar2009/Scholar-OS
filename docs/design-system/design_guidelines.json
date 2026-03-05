@@ -1,0 +1,157 @@
+{
+  "identity": {
+    "persona": "E1: The Anti-AI Designer",
+    "core_principles": [
+      "Fusion over Imitation: Mix productivity precision with warm, tactile academia.",
+      "Emotion First: The app should feel like a 'Scholar's Workbench' - quiet, focused, and premium.",
+      "Content is King: Data (tasks, grades, streaks) is the hero. UI is the stage.",
+      "Negative Space: Use generous padding (p-6, p-8) to create a 'luxury' feel.",
+      "Contrast: High contrast text for readability, subtle borders for structure."
+    ],
+    "anti_patterns": [
+      "No Purple/Teal gradients (unless specified branding).",
+      "No 'Inter everywhere' monotony - use weight contrast.",
+      "No Center-Everything layouts.",
+      "No Gamification (badges, levels, XP)."
+    ]
+  },
+  "typography": {
+    "font_family": {
+      "headings": "Inter, sans-serif",
+      "body": "Inter, sans-serif",
+      "mono": "JetBrains Mono, monospace"
+    },
+    "scale": {
+      "h1": "text-4xl md:text-5xl font-extrabold tracking-tight leading-tight",
+      "h2": "text-2xl md:text-3xl font-bold tracking-tight",
+      "h3": "text-xl font-semibold tracking-normal",
+      "body": "text-base font-normal leading-relaxed text-slate-700",
+      "caption": "text-sm font-medium text-slate-500 uppercase tracking-wider"
+    },
+    "rules": [
+      "Headings must use 'tracking-tight' for a modern, precise look.",
+      "Labels must be uppercase + tracking-widest + text-xs.",
+      "Numbers (timers, grades) should use tabular-nums for alignment."
+    ]
+  },
+  "colors": {
+    "palette": {
+      "background": "#F4F0E4",
+      "foreground": "#132A2F",
+      "primary": "#44A194",
+      "primary_foreground": "#FFFFFF",
+      "secondary": "#537D96",
+      "secondary_foreground": "#FFFFFF",
+      "accent": "#EC8F8D",
+      "accent_foreground": "#FFFFFF",
+      "muted": "#EBE7DB",
+      "muted_foreground": "#64748B",
+      "card": "#F9F7F2",
+      "card_foreground": "#132A2F",
+      "border": "rgba(83, 125, 150, 0.2)"
+    },
+    "usage": {
+      "background": "Main app background (Warm Cream).",
+      "card": "Surface for widgets/lists (Lighter Cream).",
+      "primary": "Main actions (FAB, Submit, Active States).",
+      "secondary": "Headers, secondary buttons, tags.",
+      "accent": "Urgent tags, Delete actions, Alerts.",
+      "text_primary": "Dark Slate/Teal (#132A2F) - NEVER pure black.",
+      "text_secondary": "Muted Slate (#64748B)."
+    }
+  },
+  "layout_strategy": {
+    "spacing": {
+      "container_padding": "p-4 md:p-8 lg:p-12",
+      "section_gap": "gap-6 md:gap-8",
+      "item_gap": "gap-3 md:gap-4"
+    },
+    "radius": {
+      "default": "rounded-xl md:rounded-2xl",
+      "button": "rounded-lg",
+      "card": "rounded-[16px]"
+    },
+    "grid_system": {
+      "dashboard": "grid grid-cols-1 md:grid-cols-8 lg:grid-cols-12 gap-4 md:gap-6",
+      "dashboard_hero": "col-span-full md:col-span-4 lg:col-span-6 row-span-2",
+      "dashboard_standard": "col-span-1 md:col-span-4 lg:col-span-3 row-span-1",
+      "dashboard_tall": "col-span-1 md:col-span-4 lg:col-span-3 row-span-2"
+    },
+    "navigation": {
+      "mobile": "Fixed bottom tab bar (h-16) with glassmorphism (bg-cream/90 backdrop-blur-md).",
+      "desktop": "Fixed left sidebar (w-64) with consistent padding and logo area."
+    }
+  },
+  "components": {
+    "buttons": {
+      "default": "bg-primary text-white hover:bg-primary/90 shadow-sm transition-all active:scale-95",
+      "secondary": "bg-transparent border border-primary text-primary hover:bg-primary/5",
+      "ghost": "hover:bg-black/5 text-foreground",
+      "fab": "fixed bottom-20 right-4 h-14 w-14 rounded-full bg-primary text-white shadow-lg flex items-center justify-center md:hidden z-50"
+    },
+    "cards": {
+      "style": "bg-card border border-border shadow-[0_2px_8px_rgba(0,0,0,0.02)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.05)] transition-shadow duration-200",
+      "padding": "p-5 md:p-6"
+    },
+    "inputs": {
+      "style": "bg-white/50 border-border focus:ring-2 focus:ring-primary/20 focus:border-primary rounded-lg h-10 px-3 text-sm placeholder:text-muted-foreground/70"
+    },
+    "command_palette": {
+      "trigger_desktop": "Cmd+K (Center modal with backdrop)",
+      "trigger_mobile": "FAB or Bottom Tab 'Search' -> Full screen overlay with slide-up animation",
+      "style": "bg-card border border-border/50 shadow-2xl rounded-xl overflow-hidden"
+    }
+  },
+  "motion": {
+    "duration": {
+      "fast": "150ms",
+      "normal": "300ms",
+      "slow": "500ms"
+    },
+    "easing": "ease-out",
+    "types": {
+      "hover": "transform transition-transform duration-200 ease-out hover:-translate-y-1",
+      "click": "active:scale-95",
+      "page_transition": "animate-in fade-in slide-in-from-bottom-4 duration-300"
+    }
+  },
+  "images": {
+    "user_avatar": "https://images.unsplash.com/photo-1659081451479-ac3770b0728a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1ODh8MHwxfHNlYXJjaHwxfHxpbmRpYW4lMjBzdHVkZW50JTIwYmFza2V0YmFsbCUyMHBsYXllciUyMHBvcnRyYWl0fGVufDB8fHx8MTc3MjcwODcyMHww&ixlib=rb-4.1.0&q=85",
+    "study_vibes": "https://images.unsplash.com/photo-1758640920659-0bb864175983?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzJ8MHwxfHNlYXJjaHwxfHxtaW5pbWFsaXN0JTIwc3R1ZHklMjBkZXNrJTIwYWVzdGhldGljJTIwbGFwdG9wfGVufDB8fHx8MTc3MjcwODcyMXww&ixlib=rb-4.1.0&q=85",
+    "basketball_hobby": "https://images.unsplash.com/photo-1762655784230-30429b88d272?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2ODl8MHwxfHNlYXJjaHw0fHxiYXNrZXRiYWxsJTIwaG9vcCUyMG91dGRvb3IlMjBtaW5pbWFsaXN0fGVufDB8fHx8MTc3MjcwODcyMnww&ixlib=rb-4.1.0&q=85",
+    "coding_hobby": "https://images.unsplash.com/photo-1753998941587-5befe71f4572?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2MjJ8MHwxfHNlYXJjaHwzfHxjb2RpbmclMjBzY3JlZW4lMjBjb2RlJTIwZWRpdG9yJTIwZGFyayUyMG1vZGV8ZW58MHx8fHwxNzcyNzA4NzIzfDA&ixlib=rb-4.1.0&q=85"
+  },
+  "accessibility": {
+    "contrast": "Text must be #132A2F or #44A194 on Cream bg. Avoid light grey text.",
+    "touch_targets": "All interactive elements on mobile must be at least 44x44px.",
+    "focus_states": "Visible focus ring (ring-2 ring-primary) for keyboard navigation."
+  },
+  "instructions_to_main_agent": {
+    "setup": [
+      "Update tailwind.config.js with the custom color palette.",
+      "Create a 'Layout' component that handles the responsive sidebar/bottom-bar logic.",
+      "Ensure all pages are wrapped in a 'PageTransition' wrapper for smoothness."
+    ],
+    "pages": [
+      "Dashboard: Implement the 'Bento' grid. Use the user_avatar for the welcome message.",
+      "Task Management: Use a clean list view. Checkboxes must be custom colored (Teal).",
+      "Kanban: Horizontal scroll container. Columns: Todo, In Progress, Done.",
+      "Calendar: Use 'react-day-picker' or Shadcn Calendar, customized to fit the Cream theme.",
+      "Pomodoro: Full screen modal mode. Minimalist timer circle.",
+      "Command Palette: Use 'cmdk' library if available, or build a simple modal overlay."
+    ],
+    "constraints": [
+      "No dark mode toggle needed (Problem statement fixed palette is light-themed).",
+      "Use 'lucide-react' for icons.",
+      "Mock data should be realistic (e.g., 'AP Computer Science A', 'Math Practice', 'Basketball Training')."
+    ]
+  },
+  "universal_guidelines": [
+    "Do not use gradients for backgrounds. Use solid colors or subtle noise textures.",
+    "Avoid generic 'center-aligned' layouts. Use asymmetry.",
+    "Every interactive element must have a hover state and a click state.",
+    "Use 'sonner' for toast notifications.",
+    "Components must use named exports.",
+    "All interactive elements must have data-testid attributes."
+  ]
+}

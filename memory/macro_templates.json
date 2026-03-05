@@ -1,0 +1,181 @@
+[
+    {
+        "id": "exam-prep-booster",
+        "name": "Exam Prep Booster",
+        "description": "Creates study tasks, sets Apple Reminders for review sessions, and starts a focused Pomodoro timer for exam preparation.",
+        "params": {
+            "examName": {
+                "type": "string",
+                "default": "SAT Math",
+                "description": "Name of the exam"
+            },
+            "examDate": {
+                "type": "date",
+                "default": null,
+                "description": "Exam date (ISO string)"
+            },
+            "studyDuration": {
+                "type": "number",
+                "default": 45,
+                "description": "Focus session duration in minutes"
+            },
+            "chapters": {
+                "type": "number",
+                "default": 3,
+                "description": "Number of chapters to review"
+            }
+        },
+        "steps": [
+            {
+                "type": "create_task",
+                "data": {
+                    "title": "Review {{examName}} — Chapter summaries",
+                    "priority": "high",
+                    "dueDate": "{{examDate}}",
+                    "subject": "{{examName}}",
+                    "tags": [
+                        "exam-prep",
+                        "review"
+                    ]
+                }
+            },
+            {
+                "type": "create_task",
+                "data": {
+                    "title": "Practice problems — {{examName}}",
+                    "priority": "high",
+                    "dueDate": "{{examDate}}",
+                    "subject": "{{examName}}",
+                    "tags": [
+                        "exam-prep",
+                        "practice"
+                    ]
+                }
+            },
+            {
+                "type": "create_calendar_event",
+                "data": {
+                    "title": "{{examName}} Study Block",
+                    "startDate": "{{examDate}}",
+                    "endDate": "{{examDate}}",
+                    "calendar": "Study"
+                }
+            },
+            {
+                "type": "start_pomodoro",
+                "data": {
+                    "duration": "{{studyDuration}}",
+                    "subject": "{{examName}}"
+                }
+            }
+        ],
+        "undoHints": [
+            "Delete created tasks matching 'exam-prep' tag",
+            "Delete calendar event titled '{{examName}} Study Block'",
+            "Pomodoro session cannot be undone (time-based)"
+        ]
+    },
+    {
+        "id": "deep-work-start",
+        "name": "Deep Work Start",
+        "description": "Sets up a distraction-free deep work session: creates a focus task, sets a Do Not Disturb reminder, and starts a long Pomodoro.",
+        "params": {
+            "topic": {
+                "type": "string",
+                "default": "CS Project",
+                "description": "What to focus on"
+            },
+            "duration": {
+                "type": "number",
+                "default": 90,
+                "description": "Deep work duration in minutes"
+            }
+        },
+        "steps": [
+            {
+                "type": "create_task",
+                "data": {
+                    "title": "Deep Work: {{topic}}",
+                    "priority": "high",
+                    "subject": "{{topic}}",
+                    "tags": [
+                        "deep-work",
+                        "focus"
+                    ]
+                }
+            },
+            {
+                "type": "run_applescript",
+                "data": {
+                    "script": "display notification \"Deep Work session started: {{topic}} ({{duration}} min)\" with title \"Scholar OS\" sound name \"Glass\""
+                }
+            },
+            {
+                "type": "start_pomodoro",
+                "data": {
+                    "duration": "{{duration}}",
+                    "subject": "{{topic}}"
+                }
+            }
+        ],
+        "undoHints": [
+            "Delete task with 'deep-work' tag matching topic",
+            "Notification cannot be undone",
+            "Pomodoro session cannot be undone"
+        ]
+    },
+    {
+        "id": "end-of-day-review",
+        "name": "End-of-Day Review",
+        "description": "Creates a review checklist for the day: summarize completed tasks, plan tomorrow's priorities, and set a reminder for morning review.",
+        "params": {
+            "reviewTime": {
+                "type": "string",
+                "default": "21:00",
+                "description": "Time to start review (HH:MM)"
+            },
+            "tomorrowTopPriority": {
+                "type": "string",
+                "default": "SAT Prep",
+                "description": "Tomorrow's top priority"
+            }
+        },
+        "steps": [
+            {
+                "type": "create_task",
+                "data": {
+                    "title": "End-of-Day Review — Summarize completed tasks",
+                    "priority": "medium",
+                    "subject": "Review",
+                    "tags": [
+                        "review",
+                        "daily"
+                    ]
+                }
+            },
+            {
+                "type": "create_task",
+                "data": {
+                    "title": "Plan tomorrow — Top priority: {{tomorrowTopPriority}}",
+                    "priority": "high",
+                    "subject": "Planning",
+                    "tags": [
+                        "planning",
+                        "daily"
+                    ]
+                }
+            },
+            {
+                "type": "run_applescript",
+                "data": {
+                    "script": "tell application \"Reminders\"\n  tell list \"Reminders\"\n    make new reminder with properties {name:\"Morning Review: Check yesterday's plan\", remind me date:date \"tomorrow at 8:00 AM\"}\n  end tell\nend tell"
+                }
+            }
+        ],
+        "undoHints": [
+            "Delete tasks with 'review' and 'daily' tags",
+            "Delete tasks with 'planning' and 'daily' tags",
+            "Delete reminder titled 'Morning Review: Check yesterday's plan' from Reminders"
+        ]
+    }
+]
