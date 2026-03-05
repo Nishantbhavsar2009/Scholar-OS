@@ -12,7 +12,7 @@ const SUGGESTED_TAGS = ['math', 'cs', 'physics', 'english', 'sat', 'reading', 'l
 
 export default function Tasks() {
     const [tasks, setTasks] = useState([]);
-    const [filter, setFilter] = useState('All');
+    const [filter, setFilter] = useState('Active');
     const [search, setSearch] = useState('');
     const [categoryFilter, setCategoryFilter] = useState('All');
     const [showForm, setShowForm] = useState(false);
@@ -138,24 +138,28 @@ export default function Tasks() {
             toast.success('Task created');
         }
 
-        // Sync to Apple Reminders if requested
-        if (form.syncReminder && dueDate && bridgeUp) {
-            try {
-                const result = await createReminder({
-                    title: form.title.trim(),
-                    dueDate: dueDate,
-                    preview: false,
-                });
-                toast.success('📱 Reminder synced to Apple Reminders');
-            } catch (err) {
-                toast.error(`Reminder sync failed: ${err.message}`);
-            }
-        }
+        // Capture reminder intent before closing form
+        const shouldSyncReminder = form.syncReminder && dueDate;
+        const reminderTitle = form.title.trim();
 
+        // Close form IMMEDIATELY
         resetForm();
         setShowForm(false);
         setEditingId(null);
         loadTasks();
+
+        // Fire-and-forget Apple Reminders sync (non-blocking)
+        if (shouldSyncReminder) {
+            createReminder({
+                title: reminderTitle,
+                dueDate: dueDate,
+                preview: false,
+            }).then(() => {
+                toast.success('📱 Reminder synced to Apple Reminders');
+            }).catch((err) => {
+                toast.error(`Reminder sync failed: ${err.message}`);
+            });
+        }
     }
 
     async function toggleComplete(id) {

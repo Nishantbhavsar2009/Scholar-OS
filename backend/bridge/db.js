@@ -20,6 +20,8 @@ export function initDB() {
 
   // Enable WAL mode for better concurrency
   db.pragma('journal_mode = WAL');
+  // Disable FK enforcement so Dexie integer IDs don't clash with bridge UUID task IDs
+  db.pragma('foreign_keys = OFF');
 
   // Create tables
   db.exec(`
@@ -55,8 +57,7 @@ export function initDB() {
       step_data TEXT,
       status TEXT DEFAULT 'pending',
       result TEXT,
-      timestamp TEXT NOT NULL,
-      FOREIGN KEY (run_id) REFERENCES macro_runs(id)
+      timestamp TEXT NOT NULL
     );
 
     CREATE TABLE IF NOT EXISTS sessions (
@@ -79,10 +80,18 @@ export function initDB() {
       subject TEXT,
       status TEXT DEFAULT 'active',
       undo_hint TEXT,
-      created_at TEXT NOT NULL,
-      FOREIGN KEY (task_id) REFERENCES tasks(id)
+      created_at TEXT NOT NULL
     );
   `);
+
+  // Safe migrations for existing databases — add missing columns without error
+  const safeMigrations = [
+    `ALTER TABLE tasks ADD COLUMN updated_at TEXT`,
+    `ALTER TABLE scheduled_events ADD COLUMN undo_hint TEXT`,
+  ];
+  for (const sql of safeMigrations) {
+    try { db.exec(sql); } catch (_) { /* column already exists, ignore */ }
+  }
 
   console.log('[DB] SQLite initialized at', dbPath);
   return db;

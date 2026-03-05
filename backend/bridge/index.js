@@ -124,9 +124,9 @@ end tell`;
             });
         }
 
-        // Execute via osascript
-        const { execSync } = await import('child_process');
-        execSync(`osascript << 'APPLESCRIPT'\n${appleScript}\nAPPLESCRIPT`);
+        // Execute via osascript — use execFileSync to skip shell quoting entirely
+        const { execFileSync } = await import('child_process');
+        execFileSync('osascript', ['-e', appleScript], { encoding: 'utf8' });
 
         console.log(`[Reminder] Created: "${title}" in list "${list}"`);
         res.json({
@@ -137,7 +137,7 @@ end tell`;
         });
     } catch (err) {
         console.error('[Reminder] Error:', err.message);
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: err.message, detail: err.stderr?.toString() });
     }
 });
 
@@ -293,25 +293,35 @@ app.post('/api/v1/execute-schedule', (req, res) => {
         const db = getDB();
         const eventId = uuidv4();
         const now = new Date().toISOString();
+        const eventTitle = title || 'Study Block';
 
+        // Insert scheduled event — primary operation
         db.prepare(`
-      INSERT INTO scheduled_events (id, task_id, title, start_time, end_time, subject, status, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, 'active', ?)
-    `).run(eventId, taskId || null, title || 'Study Block', startISO, endISO, null, now);
+            INSERT INTO scheduled_events (id, task_id, title, start_time, end_time, subject, status, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, 'active', ?)
+        `).run(eventId, taskId ? String(taskId) : null, eventTitle, startISO, endISO, null, now);
 
+        // Update task due date — best effort, skip if task not in bridge DB
         if (taskId) {
-            db.prepare('UPDATE tasks SET due_date = ?, updated_at = ? WHERE id = ?')
-                .run(startISO, now, taskId);
+            try {
+                db.prepare(`UPDATE tasks SET due_date = ? WHERE id = ?`)
+                    .run(startISO, String(taskId));
+            } catch (updateErr) {
+                console.warn('[Execute Schedule] Task update skipped (task may be Dexie-only):', updateErr.message);
+            }
         }
 
         res.status(201).json({
             runId: eventId,
             status: 'executed',
-            eventsCreated: [{ id: eventId, title: title || 'Study Block', start: startISO, end: endISO }],
-            undoHints: [{ action: 'delete_event', eventId }, ...(taskId ? [{ action: 'revert_task_due', taskId }] : [])],
+            eventsCreated: [{ id: eventId, title: eventTitle, start: startISO, end: endISO }],
+            undoHints: [
+                { action: 'delete_event', eventId },
+                ...(taskId ? [{ action: 'revert_task_due', taskId }] : []),
+            ],
         });
     } catch (err) {
-        console.error('[Execute Schedule] Error:', err.message);
+        console.error('[Execute Schedule] Error:', err.message, err.stack);
         res.status(500).json({ error: err.message });
     }
 });
