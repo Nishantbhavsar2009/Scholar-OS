@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Play, Pause, SkipForward, Square, SlidersHorizontal, X } from 'lucide-react';
 import { db } from '@/lib/db';
+import { logSession } from '@/lib/bridge';
 import { toast } from 'sonner';
 
 const SUBJECTS = ['Math', 'CS', 'Physics', 'English', 'SAT Prep', 'General'];
@@ -48,13 +49,27 @@ export default function Pomodoro() {
 
         if (!isBreak) {
             const duration = focusSecs - secondsLeft;
+            const durationMin = Math.round(duration / 60);
+            const startTime = sessionStartRef.current || new Date().toISOString();
+            const endTime = new Date().toISOString();
+
+            // Save to local IndexedDB
             await db.focusSessions.add({
                 subject,
-                duration: Math.round(duration / 60),
+                duration: durationMin,
                 quality: 'good',
-                startedAt: sessionStartRef.current || new Date().toISOString(),
+                startedAt: startTime,
             });
-            toast.success(`Focus session complete! ${Math.round(duration / 60)} min`);
+
+            // Also log to bridge (non-blocking, graceful if offline)
+            logSession({
+                subject,
+                durationMinutes: durationMin,
+                startTime,
+                endTime,
+            });
+
+            toast.success(`Focus session complete! ${durationMin} min`);
 
             const all = await db.focusSessions.reverse().limit(8).toArray();
             setSessions(all);

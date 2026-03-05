@@ -74,3 +74,65 @@ export async function undoMacro(runId) {
     if (!res.ok) throw new Error(`Failed to undo macro: ${res.status}`);
     return res.json();
 }
+
+/**
+ * Log a study session to the bridge.
+ * @param {{ subject: string, taskId?: string, startTime?: string, endTime?: string, durationMinutes: number, notes?: string }} session
+ */
+export async function logSession(session) {
+    try {
+        const res = await fetch(`${BRIDGE_URL}/api/v1/sessions`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(session),
+        });
+        if (!res.ok) throw new Error(`Failed to log session: ${res.status}`);
+        return res.json();
+    } catch (err) {
+        console.warn('[Bridge] Session log failed (bridge offline?):', err.message);
+        return null;
+    }
+}
+
+/**
+ * Preview a time block scheduling action.
+ * @param {{ taskId?: string, startISO: string, endISO: string, title?: string }} data
+ */
+export async function schedulePreview(data) {
+    const res = await fetch(`${BRIDGE_URL}/api/v1/schedule`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error(`Schedule preview failed: ${res.status}`);
+    return res.json();
+}
+
+/**
+ * Execute a time block scheduling action.
+ * @param {{ taskId?: string, startISO: string, endISO: string, title?: string }} data
+ */
+export async function scheduleExecute(data) {
+    const res = await fetch(`${BRIDGE_URL}/api/v1/execute-schedule`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error(`Schedule execute failed: ${res.status}`);
+    return res.json();
+}
+
+/**
+ * Get overdue tasks from the bridge.
+ */
+export async function getOverdueTasks() {
+    try {
+        const res = await fetch(`${BRIDGE_URL}/api/v1/tasks/overdue`);
+        if (!res.ok) throw new Error(`Overdue fetch failed: ${res.status}`);
+        return res.json();
+    } catch (err) {
+        console.warn('[Bridge] Overdue fetch failed:', err.message);
+        return { overdue: [], count: 0 };
+    }
+}
+

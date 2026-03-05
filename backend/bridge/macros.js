@@ -101,13 +101,108 @@ end tell`;
             };
         }
 
-        // TODO: Integrate with frontend Pomodoro timer
         return {
             status: 'executed',
             action: 'start_pomodoro',
             duration,
             subject,
             message: 'Pomodoro session started (bridge-side — frontend integration TODO)',
+        };
+    },
+
+    find_overdue_tasks: (stepData, { preview }) => {
+        const db = getDB();
+        const now = new Date().toISOString();
+        const tasks = db.prepare(`
+          SELECT * FROM tasks
+          WHERE status = 'active' AND due_date IS NOT NULL AND due_date < ?
+          ORDER BY ${stepData.order === 'priority_desc' ? "CASE priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END" : 'due_date'} ASC
+        `).all(now);
+
+        tasks.forEach(t => { t.tags = JSON.parse(t.tags || '[]'); });
+
+        return {
+            status: preview ? 'preview' : 'executed',
+            action: 'find_overdue_tasks',
+            overdue: tasks,
+            count: tasks.length,
+            undoHint: null,
+        };
+    },
+
+    suggest_reschedule: async (stepData, { preview }) => {
+        const { windows = [], preferred = 'evening' } = stepData;
+        const now = new Date();
+
+        // Build concrete reschedule suggestions
+        const suggestions = [];
+        if (windows.includes('tomorrow_evening')) {
+            const tmrw = new Date(now);
+            tmrw.setDate(tmrw.getDate() + 1);
+            tmrw.setHours(18, 0, 0, 0);
+            suggestions.push({
+                window: 'tomorrow_evening',
+                startISO: tmrw.toISOString(),
+                endISO: new Date(tmrw.getTime() + 90 * 60 * 1000).toISOString(),
+                label: `Tomorrow ${tmrw.toLocaleDateString('en-US', { weekday: 'short' })} 6:00 PM`,
+            });
+        }
+        if (windows.includes('weekend_block')) {
+            const daysUntilSat = (6 - now.getDay() + 7) % 7 || 7;
+            const sat = new Date(now);
+            sat.setDate(sat.getDate() + daysUntilSat);
+            sat.setHours(10, 0, 0, 0);
+            suggestions.push({
+                window: 'weekend_block',
+                startISO: sat.toISOString(),
+                endISO: new Date(sat.getTime() + 120 * 60 * 1000).toISOString(),
+                label: `Saturday 10:00 AM (2h block)`,
+            });
+        }
+
+        if (preview) {
+            return {
+                status: 'preview',
+                action: 'suggest_reschedule',
+                preferred,
+                suggestions,
+                undoHint: null,
+            };
+        }
+
+        // On execute: try to create Apple Reminders for rescheduled tasks
+        const testMode = process.env.OPENCLAW_TEST_MODE !== 'false';
+        if (!testMode) {
+            try {
+                const { execSync } = await import('child_process');
+                const pick = suggestions.find(s => s.window.includes(preferred)) || suggestions[0];
+                if (pick) {
+                    const dateObj = new Date(pick.startISO);
+                    const script = `
+tell application "Reminders"
+  set myList to list "Reminders"
+  set newDate to current date
+  set year of newDate to ${dateObj.getFullYear()}
+  set month of newDate to ${dateObj.getMonth() + 1}
+  set day of newDate to ${dateObj.getDate()}
+  set hours of newDate to ${dateObj.getHours()}
+  set minutes of newDate to ${dateObj.getMinutes()}
+  make new reminder at myList with properties {name:"Rescheduled: Overdue tasks review", due date:newDate}
+end tell`;
+                    execSync(`osascript << 'APPLESCRIPT'\n${script}\nAPPLESCRIPT`);
+                }
+            } catch (err) {
+                console.warn('[Macros] Apple Reminders sync failed:', err.message);
+            }
+        }
+
+        return {
+            status: 'executed',
+            action: 'suggest_reschedule',
+            preferred,
+            suggestions,
+            appleRemindersSync: !testMode,
+            undoHint: { type: 'delete_reminder', title: 'Rescheduled: Overdue tasks review' },
         };
     },
 };
@@ -160,7 +255,7 @@ export async function runMacro(macroId, params = {}, { preview = true } = {}) {
 
         // Resolve step data with params
         const resolvedData = resolveStepData(step.data || {}, resolvedParams);
-        const result = runner(resolvedData, { preview });
+        const result = await runner(resolvedData, { preview });
 
         stepResults.push({ step: step.type, ...result });
 
