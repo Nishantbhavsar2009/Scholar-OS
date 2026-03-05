@@ -177,5 +177,132 @@
             "Delete tasks with 'planning' and 'daily' tags",
             "Delete reminder titled 'Morning Review: Check yesterday's plan' from Reminders"
         ]
+    },
+    {
+        "id": "weekly-reset",
+        "name": "Weekly Reset",
+        "description": "Resets weekly habits, clears temporary tasks, creates a fresh weekly plan task group, and optionally schedules study blocks for top subjects.",
+        "params": {
+            "week_start": {
+                "type": "date",
+                "default": null,
+                "description": "ISO date for the start of the week (defaults to next Monday)"
+            },
+            "reset_habits": {
+                "type": "boolean",
+                "default": true,
+                "description": "Reset habit streaks and entries"
+            },
+            "subjects_to_focus": {
+                "type": "array",
+                "default": [
+                    "Math",
+                    "Physics",
+                    "SAT Prep"
+                ],
+                "description": "Subjects to prioritize this week"
+            }
+        },
+        "steps": [
+            {
+                "type": "create_task",
+                "data": {
+                    "title": "Weekly Plan — Week of {{week_start}}",
+                    "priority": "high",
+                    "subject": "Planning",
+                    "tags": [
+                        "weekly-plan",
+                        "planning"
+                    ]
+                }
+            },
+            {
+                "type": "create_task",
+                "data": {
+                    "title": "Focus Block: {{subjects_to_focus[0]}} — 2 sessions",
+                    "priority": "high",
+                    "subject": "{{subjects_to_focus[0]}}",
+                    "tags": [
+                        "weekly-plan",
+                        "focus-block"
+                    ]
+                }
+            },
+            {
+                "type": "create_task",
+                "data": {
+                    "title": "Focus Block: {{subjects_to_focus[1]}} — 2 sessions",
+                    "priority": "medium",
+                    "subject": "{{subjects_to_focus[1]}}",
+                    "tags": [
+                        "weekly-plan",
+                        "focus-block"
+                    ]
+                }
+            },
+            {
+                "type": "run_applescript",
+                "data": {
+                    "script": "display notification \"Weekly Reset complete — new plan ready\" with title \"Scholar OS\" sound name \"Glass\""
+                }
+            }
+        ],
+        "undoHints": [
+            "Delete tasks with 'weekly-plan' tag",
+            "Notification cannot be undone"
+        ]
+    },
+    {
+        "id": "smart-overdue-handler",
+        "name": "Smart Overdue Handler",
+        "description": "Finds overdue tasks, suggests reschedule windows (tomorrow evening, weekend block, split across days), and optionally auto-reschedules low-priority items. Default is preview-only.",
+        "params": {
+            "auto_reschedule_low": {
+                "type": "boolean",
+                "default": false,
+                "description": "Auto-reschedule low-priority overdue tasks"
+            },
+            "suggest_window": {
+                "type": "string",
+                "default": "evening",
+                "description": "Preferred reschedule window: morning, evening, or weekend"
+            }
+        },
+        "steps": [
+            {
+                "type": "find_overdue_tasks",
+                "data": {
+                    "status": "active",
+                    "order": "priority_desc"
+                }
+            },
+            {
+                "type": "suggest_reschedule",
+                "data": {
+                    "windows": [
+                        "tomorrow_evening",
+                        "weekend_block",
+                        "split_across_days"
+                    ],
+                    "preferred": "{{suggest_window}}"
+                }
+            },
+            {
+                "type": "create_task",
+                "data": {
+                    "title": "Overdue Review — {{suggest_window}} sessions",
+                    "priority": "high",
+                    "subject": "Planning",
+                    "tags": [
+                        "overdue-review",
+                        "planning"
+                    ]
+                }
+            }
+        ],
+        "undoHints": [
+            "Revert rescheduled task due dates (original dates stored in undo metadata)",
+            "Delete overdue review task"
+        ]
     }
 ]

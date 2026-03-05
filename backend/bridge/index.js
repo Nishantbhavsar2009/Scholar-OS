@@ -74,7 +74,7 @@ app.post('/api/v1/task', (req, res) => {
 
 // ─── Create Reminder (Apple Reminders via OpenClaw / osascript) ──────────────
 
-app.post('/api/v1/create-reminder', (req, res) => {
+app.post('/api/v1/create-reminder', async (req, res) => {
     try {
         const { title, dueDate, list = 'Reminders', preview = true } = req.body;
 
@@ -82,18 +82,36 @@ app.post('/api/v1/create-reminder', (req, res) => {
             return res.status(400).json({ error: 'title is required' });
         }
 
-        // Build the AppleScript command that would be executed
-        const dueDateClause = dueDate
-            ? ` with due date date "${new Date(dueDate).toLocaleDateString('en-US')}"`
-            : '';
-        const appleScript = `tell application "Reminders"
-  tell list "${list}"
-    make new reminder with properties {name:"${title}"${dueDateClause}}
-  end tell
+        // Build AppleScript using property setters — avoids all locale date-parsing issues
+        let appleScript;
+        if (dueDate) {
+            const d = new Date(dueDate);
+            // AppleScript month constants are 1-indexed integers
+            const yr = d.getFullYear();
+            const mo = d.getMonth() + 1;   // JS months are 0-indexed
+            const dy = d.getDate();
+            const hr = d.getHours();
+            const mn = d.getMinutes();
+
+            appleScript = `tell application "Reminders"
+  set myList to list "Reminders"
+  set myDate to current date
+  set year of myDate to ${yr}
+  set month of myDate to ${mo}
+  set day of myDate to ${dy}
+  set hours of myDate to ${hr}
+  set minutes of myDate to ${mn}
+  set seconds of myDate to 0
+  make new reminder at myList with properties {name:"${title}", due date:myDate}
 end tell`;
+        } else {
+            appleScript = `tell application "Reminders"
+  set myList to list "Reminders"
+  make new reminder at myList with properties {name:"${title}"}
+end tell`;
+        }
 
         if (preview || process.env.OPENCLAW_TEST_MODE === 'true') {
-            // Preview mode — return what WOULD happen without executing
             console.log('[Reminder] Preview mode — not executing');
             return res.json({
                 status: 'preview',
@@ -102,14 +120,15 @@ end tell`;
                 list,
                 dueDate: dueDate || null,
                 applescript_preview: appleScript,
-                message: 'This is a preview. Set preview=false and OPENCLAW_TEST_MODE=false to execute.',
+                message: 'Preview only. Set preview=false to execute.',
             });
         }
 
-        // TODO: Actual execution via osascript
-        // const { execSync } = await import('child_process');
-        // execSync(`osascript -e '${appleScript}'`);
+        // Execute via osascript
+        const { execSync } = await import('child_process');
+        execSync(`osascript << 'APPLESCRIPT'\n${appleScript}\nAPPLESCRIPT`);
 
+        console.log(`[Reminder] Created: "${title}" in list "${list}"`);
         res.json({
             status: 'created',
             title,
@@ -149,6 +168,150 @@ app.post('/api/v1/macro/:id/undo', async (req, res) => {
         res.json(result);
     } catch (err) {
         console.error('[Macro Undo] Error:', err.message);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ─── Study Sessions ──────────────────────────────────────────────────────────
+
+app.post('/api/v1/sessions', (req, res) => {
+    try {
+        const { subject, taskId, startTime, endTime, durationMinutes, notes } = req.body;
+        if (!subject) return res.status(400).json({ error: 'subject is required' });
+
+        const db = getDB();
+        const id = uuidv4();
+        const now = new Date().toISOString();
+
+        db.prepare(`
+      INSERT INTO sessions (id, task_id, subject, start_time, end_time, duration_minutes, notes, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(id, taskId || null, subject, startTime || now, endTime || null, durationMinutes || 0, notes || null, now);
+
+        res.status(201).json({ id, subject, durationMinutes, startTime: startTime || now });
+    } catch (err) {
+        console.error('[Sessions] Error:', err.message);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ─── Subject Weekly Summary ──────────────────────────────────────────────────
+
+app.get('/api/v1/subjects/weekly-summary', (req, res) => {
+    try {
+        const db = getDB();
+        const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+
+        const rows = db.prepare(`
+      SELECT subject, 
+             SUM(duration_minutes) as total_minutes, 
+             COUNT(*) as session_count,
+             ROUND(AVG(duration_minutes), 1) as avg_duration
+      FROM sessions 
+      WHERE created_at >= ?
+      GROUP BY subject 
+      ORDER BY total_minutes DESC
+    `).all(weekAgo);
+
+        const totalMinutes = rows.reduce((sum, r) => sum + r.total_minutes, 0);
+
+        res.json({
+            weekStarting: weekAgo.slice(0, 10),
+            totalMinutes,
+            totalSessions: rows.reduce((sum, r) => sum + r.session_count, 0),
+            avgSessionLength: totalMinutes > 0
+                ? Math.round(totalMinutes / rows.reduce((s, r) => s + r.session_count, 0))
+                : 0,
+            subjects: rows,
+        });
+    } catch (err) {
+        console.error('[Summary] Error:', err.message);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ─── Overdue Tasks ───────────────────────────────────────────────────────────
+
+app.get('/api/v1/tasks/overdue', (req, res) => {
+    try {
+        const db = getDB();
+        const now = new Date().toISOString();
+
+        const tasks = db.prepare(`
+      SELECT * FROM tasks 
+      WHERE status = 'active' AND due_date IS NOT NULL AND due_date < ?
+      ORDER BY due_date ASC
+    `).all(now);
+
+        tasks.forEach(t => { t.tags = JSON.parse(t.tags || '[]'); });
+
+        res.json({ overdue: tasks, count: tasks.length, checkedAt: now });
+    } catch (err) {
+        console.error('[Overdue] Error:', err.message);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ─── Time Blocking: Schedule Preview ─────────────────────────────────────────
+
+app.post('/api/v1/schedule', (req, res) => {
+    try {
+        const { taskId, startISO, endISO, title } = req.body;
+        if (!startISO || !endISO) {
+            return res.status(400).json({ error: 'startISO and endISO are required' });
+        }
+
+        const db = getDB();
+        let task = null;
+        if (taskId) {
+            task = db.prepare('SELECT * FROM tasks WHERE id = ?').get(taskId);
+        }
+
+        const preview = [
+            { action: 'create_scheduled_event', title: title || task?.title || 'Study Block', start: startISO, end: endISO },
+        ];
+        if (task) {
+            preview.push({ action: 'update_task', taskId, newDue: startISO });
+        }
+
+        res.json({ preview, warnings: [] });
+    } catch (err) {
+        console.error('[Schedule] Error:', err.message);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ─── Time Blocking: Execute Schedule ─────────────────────────────────────────
+
+app.post('/api/v1/execute-schedule', (req, res) => {
+    try {
+        const { taskId, startISO, endISO, title } = req.body;
+        if (!startISO || !endISO) {
+            return res.status(400).json({ error: 'startISO and endISO are required' });
+        }
+
+        const db = getDB();
+        const eventId = uuidv4();
+        const now = new Date().toISOString();
+
+        db.prepare(`
+      INSERT INTO scheduled_events (id, task_id, title, start_time, end_time, subject, status, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, 'active', ?)
+    `).run(eventId, taskId || null, title || 'Study Block', startISO, endISO, null, now);
+
+        if (taskId) {
+            db.prepare('UPDATE tasks SET due_date = ?, updated_at = ? WHERE id = ?')
+                .run(startISO, now, taskId);
+        }
+
+        res.status(201).json({
+            runId: eventId,
+            status: 'executed',
+            eventsCreated: [{ id: eventId, title: title || 'Study Block', start: startISO, end: endISO }],
+            undoHints: [{ action: 'delete_event', eventId }, ...(taskId ? [{ action: 'revert_task_due', taskId }] : [])],
+        });
+    } catch (err) {
+        console.error('[Execute Schedule] Error:', err.message);
         res.status(500).json({ error: err.message });
     }
 });

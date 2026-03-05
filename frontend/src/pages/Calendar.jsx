@@ -43,7 +43,7 @@ export default function CalendarPage() {
     }
 
     return (
-        <div className="p-4 md:p-8 lg:p-12 animate-fade-in max-w-6xl">
+        <div className="p-4 md:p-6 lg:p-8 animate-fade-in">
             {/* Header */}
             <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center gap-4">
@@ -77,35 +77,36 @@ export default function CalendarPage() {
 
             {/* Month View */}
             {view === 'Month' && (
-                <div className="card p-4">
-                    <div className="grid grid-cols-7 mb-2">
+                <div className="card p-3 md:p-4">
+                    <div className="grid grid-cols-7 mb-1">
                         {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
-                            <div key={d} className="text-[10px] font-semibold uppercase tracking-widest text-muted text-center py-2">
+                            <div key={d} className="text-xs font-semibold uppercase tracking-widest text-muted text-center py-2">
                                 {d}
                             </div>
                         ))}
                     </div>
-                    <div className="grid grid-cols-7 gap-px bg-border/30 rounded-lg overflow-hidden">
+                    <div className="grid grid-cols-7 auto-rows-fr gap-px bg-border/30 rounded-lg overflow-hidden"
+                        style={{ minHeight: 'calc(100vh - 180px)' }}>
                         {days.map((day) => {
                             const events = getEventsForDay(day);
                             const isToday = isSameDay(day, new Date());
                             const inMonth = isSameMonth(day, current);
                             return (
                                 <div key={day.toISOString()}
-                                    className={`min-h-[80px] p-1.5 bg-cream-light
+                                    className={`p-2 bg-cream-light
                     ${!inMonth ? 'opacity-40' : ''}`}>
-                                    <p className={`text-xs font-semibold mb-1 w-6 h-6 flex items-center justify-center rounded-full
+                                    <p className={`text-sm font-semibold mb-1.5 w-7 h-7 flex items-center justify-center rounded-full
                     ${isToday ? 'bg-teal text-white' : 'text-ink'}`}>
                                         {format(day, 'd')}
                                     </p>
-                                    <div className="space-y-0.5">
-                                        {events.slice(0, 2).map((ev, i) => (
-                                            <div key={i} className={`text-[9px] font-medium text-white px-1.5 py-0.5 rounded ${ev.color} truncate`}>
+                                    <div className="space-y-1">
+                                        {events.slice(0, 3).map((ev, i) => (
+                                            <div key={i} className={`text-[10px] font-medium text-white px-2 py-1 rounded-md ${ev.color} truncate`}>
                                                 {ev.title}
                                             </div>
                                         ))}
-                                        {events.length > 2 && (
-                                            <p className="text-[9px] text-muted font-medium">+{events.length - 2} more</p>
+                                        {events.length > 3 && (
+                                            <p className="text-[10px] text-muted font-medium">+{events.length - 3} more</p>
                                         )}
                                     </div>
                                 </div>

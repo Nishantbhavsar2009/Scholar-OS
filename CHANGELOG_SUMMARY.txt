@@ -1,0 +1,28 @@
+CHANGELOG — Student Features Sprint (feat/student-features-1)
+==============================================================
+
+IMPLEMENTED:
+1. Weekly Review page — stats, Recharts bar chart, subject breakdown, heuristic suggestions
+2. Study History page — date-grouped session list with subject/date filters
+3. Command Palette enhanced — inline task create, task search, Weekly Reset action, keyboard nav
+4. Dashboard widgets — Subject Tracker (live progress bars), Weekly Review teaser card
+5. Backend endpoints — sessions (POST), weekly-summary (GET), overdue (GET), schedule preview/execute
+6. Macro templates — weekly_reset + smart_overdue_handler added to macro_templates.json
+7. Dexie v3 — subjects + macroQueue tables, default subject seeding
+8. SQLite schema — sessions + scheduled_events tables
+9. Layout sidebar — "Review" group with Weekly Review + Study History nav items
+10. Feature docs — 7 feature docs + updated test spec
+
+ASSUMPTIONS:
+- Focus sessions saved to Dexie focusSessions (existing table) for frontend reads
+- Bridge sessions table mirrors data for API access and cross-device potential
+- Subject colors match design system tokens (teal, coral, steel, purple, yellow)
+- drag-to-calendar UX deferred to Sprint 2 (backend ready)
+
+NEXT 6 DEV TASKS (prioritized):
+1. [HIGH] Wire Pomodoro timer completion → auto-log session to both Dexie + bridge
+2. [HIGH] Implement drag-to-slot in Calendar page with HTML5 drag API
+3. [HIGH] Add Apple Reminders sync to smart_overdue execute flow
+4. [MED] Add offline queue UI for macroQueue when bridge is unreachable
+5. [MED] Implement weekly_reset step handlers in macros.js (habit reset, task cleanup)
+6. [LOW] Add automated Jest test stubs for bridge endpoints

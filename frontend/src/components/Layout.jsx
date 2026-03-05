@@ -2,7 +2,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 import {
     LayoutDashboard, ListTodo, Columns3, Calendar, GanttChart,
     Grid2X2, Timer, Sparkles, GraduationCap, Wand2, BarChart3,
-    Settings, Search, Wifi, WifiOff,
+    Settings, Search, Wifi, WifiOff, BookOpen, History,
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { checkBridgeHealth } from '@/lib/bridge';
@@ -30,6 +30,13 @@ const NAV_GROUPS = [
             { to: '/pomodoro', icon: Timer, label: 'Focus' },
             { to: '/habits', icon: Sparkles, label: 'Habits' },
             { to: '/exams', icon: GraduationCap, label: 'Exams' },
+        ],
+    },
+    {
+        label: 'Review',
+        items: [
+            { to: '/weekly-review', icon: BookOpen, label: 'Weekly Review' },
+            { to: '/study-history', icon: History, label: 'Study History' },
         ],
     },
     {

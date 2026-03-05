@@ -15,14 +15,14 @@ let db;
  * Initialize the SQLite database and create tables if they don't exist.
  */
 export function initDB() {
-    const dbPath = process.env.DB_PATH || path.join(__dirname, 'scholar_os.sqlite');
-    db = new Database(dbPath);
+  const dbPath = process.env.DB_PATH || path.join(__dirname, 'scholar_os.sqlite');
+  db = new Database(dbPath);
 
-    // Enable WAL mode for better concurrency
-    db.pragma('journal_mode = WAL');
+  // Enable WAL mode for better concurrency
+  db.pragma('journal_mode = WAL');
 
-    // Create tables
-    db.exec(`
+  // Create tables
+  db.exec(`
     CREATE TABLE IF NOT EXISTS tasks (
       id TEXT PRIMARY KEY,
       title TEXT NOT NULL,
@@ -58,18 +58,42 @@ export function initDB() {
       timestamp TEXT NOT NULL,
       FOREIGN KEY (run_id) REFERENCES macro_runs(id)
     );
+
+    CREATE TABLE IF NOT EXISTS sessions (
+      id TEXT PRIMARY KEY,
+      task_id TEXT,
+      subject TEXT NOT NULL,
+      start_time TEXT NOT NULL,
+      end_time TEXT,
+      duration_minutes INTEGER DEFAULT 0,
+      notes TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS scheduled_events (
+      id TEXT PRIMARY KEY,
+      task_id TEXT,
+      title TEXT NOT NULL,
+      start_time TEXT NOT NULL,
+      end_time TEXT NOT NULL,
+      subject TEXT,
+      status TEXT DEFAULT 'active',
+      undo_hint TEXT,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (task_id) REFERENCES tasks(id)
+    );
   `);
 
-    console.log('[DB] SQLite initialized at', dbPath);
-    return db;
+  console.log('[DB] SQLite initialized at', dbPath);
+  return db;
 }
 
 /**
  * Get the database instance.
  */
 export function getDB() {
-    if (!db) throw new Error('Database not initialized. Call initDB() first.');
-    return db;
+  if (!db) throw new Error('Database not initialized. Call initDB() first.');
+  return db;
 }
 
 export default { initDB, getDB };

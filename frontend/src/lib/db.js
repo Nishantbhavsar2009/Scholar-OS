@@ -7,20 +7,22 @@ import Dexie from 'dexie';
 export const db = new Dexie('ScholarOS');
 
 db.version(1).stores({
-    // Tasks table
     tasks: '++id, title, priority, status, dueDate, subject, createdAt',
-
-    // Habits table
     habits: '++id, name, streak, createdAt',
-
-    // Habit entries (daily check-ins)
     habitEntries: '++id, habitId, date, completed',
-
-    // Focus sessions (Pomodoro)
     focusSessions: '++id, subject, duration, quality, startedAt',
-
-    // Exam plans
     exams: '++id, name, date, subject',
+});
+
+// v2: add category index to tasks
+db.version(2).stores({
+    tasks: '++id, title, priority, status, dueDate, subject, category, createdAt',
+});
+
+// v3: add subjects catalog + macro queue
+db.version(3).stores({
+    subjects: '++id, name, color',
+    macroQueue: '++id, macroId, params, createdAt, status',
 });
 
 /**
@@ -76,6 +78,18 @@ export async function seedMockDataIfEmpty() {
         { name: 'Code 1 hour', streak: 22, createdAt: new Date().toISOString() },
         { name: 'Journal', streak: 5, createdAt: new Date().toISOString() },
     ]);
+
+    // Seed default subjects
+    const subjectCount = await db.subjects.count();
+    if (subjectCount === 0) {
+        await db.subjects.bulkAdd([
+            { name: 'Physics', color: '#44A194' },
+            { name: 'Chemistry', color: '#EC8F8D' },
+            { name: 'Math', color: '#537D96' },
+            { name: 'Coding', color: '#6C5CE7' },
+            { name: 'SAT Prep', color: '#FDCB6E' },
+        ]);
+    }
 }
 
 export default db;

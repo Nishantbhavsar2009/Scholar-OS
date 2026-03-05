@@ -1,10 +1,16 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
     LayoutDashboard, Clock, CheckCircle2, Flame,
-    TrendingUp, CalendarDays, Plus,
+    TrendingUp, CalendarDays, Plus, BookOpen,
 } from 'lucide-react';
 import { db, seedMockDataIfEmpty } from '@/lib/db';
 import TaskCard from '@/components/TaskCard';
+
+const SUBJECT_COLORS = {
+    Physics: '#44A194', Chemistry: '#EC8F8D', Math: '#537D96',
+    Coding: '#6C5CE7', 'SAT Prep': '#FDCB6E', General: '#999',
+};
 
 /**
  * Dashboard Page — Bento grid layout
@@ -29,6 +35,8 @@ const MOCK_HABITS = [
 export default function Dashboard() {
     const [tasks, setTasks] = useState([]);
     const [quickInput, setQuickInput] = useState('');
+    const [sessions, setSessions] = useState([]);
+    const navigate = useNavigate();
 
     useEffect(() => {
         async function load() {
@@ -39,6 +47,11 @@ export default function Dashboard() {
                 .limit(4)
                 .toArray();
             setTasks(allTasks);
+
+            // Load sessions for subject tracker
+            const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+            const recentSessions = await db.focusSessions.toArray();
+            setSessions(recentSessions.filter(s => new Date(s.startedAt) >= weekAgo));
         }
         load();
     }, []);
@@ -101,19 +114,20 @@ export default function Dashboard() {
 
                 {/* SAT Countdown — Hero Card */}
                 <div className="card p-6 md:p-8 col-span-full md:col-span-4 lg:col-span-6 row-span-2
-                        bg-teal text-white border-none">
-                    <p className="text-sm font-semibold uppercase tracking-widest opacity-80 mb-2">
+                        border-2 border-teal/20"
+                    style={{ background: 'linear-gradient(135deg, rgba(68,161,148,0.12) 0%, rgba(83,125,150,0.08) 100%)' }}>
+                    <p className="text-sm font-semibold uppercase tracking-widest text-teal mb-2">
                         SAT 2025
                     </p>
-                    <p className="text-6xl md:text-7xl font-extrabold font-tabular tracking-tight">
+                    <p className="text-6xl md:text-7xl font-extrabold font-tabular tracking-tight text-ink">
                         47
                     </p>
-                    <p className="text-lg font-medium opacity-90 mt-1">days remaining</p>
+                    <p className="text-lg font-medium text-ink/70 mt-1">days remaining</p>
                     <div className="mt-6 flex gap-3">
-                        <span className="px-3 py-1 rounded-full bg-white/20 text-sm font-medium">
+                        <span className="px-3 py-1 rounded-full bg-teal/15 text-sm font-semibold text-teal">
                             Math: 72%
                         </span>
-                        <span className="px-3 py-1 rounded-full bg-white/20 text-sm font-medium">
+                        <span className="px-3 py-1 rounded-full bg-teal/15 text-sm font-semibold text-teal">
                             Verbal: 68%
                         </span>
                     </div>
@@ -257,6 +271,63 @@ export default function Dashboard() {
                             </div>
                         ))}
                     </div>
+                </div>
+
+                {/* Subject Tracker Widget */}
+                <div className="card p-5 md:p-6 col-span-1 md:col-span-4 lg:col-span-3" data-testid="subject-tracker-widget">
+                    <div className="flex items-center gap-2 mb-4">
+                        <BookOpen size={16} className="text-teal" />
+                        <h3 className="text-sm font-semibold uppercase tracking-widest text-muted">
+                            Subject Tracker
+                        </h3>
+                    </div>
+                    {(() => {
+                        const bySubject = {};
+                        sessions.forEach((s) => {
+                            const sub = s.subject || 'General';
+                            bySubject[sub] = (bySubject[sub] || 0) + (s.duration || 0);
+                        });
+                        const entries = Object.entries(bySubject).sort((a, b) => b[1] - a[1]).slice(0, 5);
+                        const maxMin = Math.max(1, ...entries.map(([, m]) => m));
+                        return entries.length > 0 ? (
+                            <div className="space-y-3">
+                                {entries.map(([sub, mins]) => (
+                                    <div key={sub}>
+                                        <div className="flex justify-between text-xs mb-1">
+                                            <span className="font-medium text-ink">{sub}</span>
+                                            <span className="font-mono text-muted">{mins}m</span>
+                                        </div>
+                                        <div className="h-2 rounded-full bg-cream-dark overflow-hidden">
+                                            <div className="h-full rounded-full transition-all"
+                                                style={{ width: `${(mins / maxMin) * 100}%`, backgroundColor: SUBJECT_COLORS[sub] || '#999' }} />
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <p className="text-sm text-muted text-center py-4">Complete a focus session to track</p>
+                        );
+                    })()}
+                </div>
+
+                {/* Weekly Review Teaser */}
+                <div className="card p-5 md:p-6 col-span-1 md:col-span-4 lg:col-span-3 flex flex-col justify-between
+                              cursor-pointer hover:shadow-md transition-shadow"
+                    data-testid="weekly-review-teaser"
+                    onClick={() => navigate('/weekly-review')}>
+                    <div>
+                        <div className="flex items-center gap-2 mb-3">
+                            <TrendingUp size={16} className="text-coral" />
+                            <h3 className="text-sm font-semibold uppercase tracking-widest text-muted">
+                                Weekly Review
+                            </h3>
+                        </div>
+                        <p className="text-2xl font-bold text-ink">
+                            {Math.round(sessions.reduce((s, sess) => s + (sess.duration || 0), 0) / 60 * 10) / 10}h
+                        </p>
+                        <p className="text-xs text-muted mt-1">{sessions.length} sessions this week</p>
+                    </div>
+                    <p className="text-xs text-teal font-semibold mt-4">View full review →</p>
                 </div>
             </div>
 

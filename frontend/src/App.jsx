@@ -14,6 +14,8 @@ import Exams from '@/pages/Exams';
 import MacroStudio from '@/pages/MacroStudio';
 import Stats from '@/pages/Stats';
 import SettingsPage from '@/pages/Settings';
+import WeeklyReview from '@/pages/WeeklyReview';
+import StudyHistory from '@/pages/StudyHistory';
 
 export default function App() {
     return (
@@ -43,6 +45,8 @@ export default function App() {
                     <Route path="/macros" element={<MacroStudio />} />
                     <Route path="/stats" element={<Stats />} />
                     <Route path="/settings" element={<SettingsPage />} />
+                    <Route path="/weekly-review" element={<WeeklyReview />} />
+                    <Route path="/study-history" element={<StudyHistory />} />
                 </Routes>
             </Layout>
         </div>

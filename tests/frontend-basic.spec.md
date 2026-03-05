@@ -1,182 +1,58 @@
-# Frontend QA Tests — Scholar OS
-
-Step-by-step manual acceptance tests for validating the Scholar OS PWA.
-
----
+# Frontend Basic Tests — Manual QA Checklist
 
 ## Prerequisites
-
-- Frontend running: `cd frontend && npm run dev` (port 5173)
-- Backend bridge running: `cd backend && npm run dev` (port 3001)
-- Chrome or Safari browser
-
----
-
-## Test 1: Dashboard Loads with Mock Data
-
-**Steps:**
-1. Open `http://localhost:5173`
-2. Wait for page load
-
-**Expected:**
-- [  ] SAT 2025 countdown card shows "47 days remaining"
-- [  ] Focus timer ring shows "32:14"
-- [  ] "Today's Tasks" widget shows 4 mock tasks
-- [  ] "Habits Today" shows 4 habits with streaks
-- [  ] "This Week" stats show 18.5h, 24, 12, 82%
-- [  ] "Deadlines" shows 4 items (Physics 8d, CS 14d, Math 22d, SAT 47d)
-- [  ] Quick Capture input is visible at the top
+1. Start backend: `cd backend && npm run dev`
+2. Start frontend: `cd frontend && npm run dev`
+3. Open http://localhost:5173
 
 ---
 
-## Test 2: Quick Capture Creates a Task
+## 1. Dashboard
+- [ ] Page loads with SAT countdown, focus widget, stats, tasks, habits, deadlines
+- [ ] **Subject Tracker widget** shows progress bars (empty until focus sessions exist)
+- [ ] **Weekly Review teaser** shows "0h, 0 sessions" and links to `/weekly-review`
+- [ ] Quick Capture: type task → Enter → appears in task list
 
-**Steps:**
-1. Type "Test task for QA" in the Quick Capture input
-2. Press Enter
+## 2. Command Palette (⌘K)
+- [ ] Press ⌘K → palette opens
+- [ ] Type "task" → "Create New Task" action appears
+- [ ] Click "Create New Task" → inline form appears → type title → Create → toast confirms
+- [ ] Type "weekly" → "Weekly Review" nav + "Run Weekly Reset" action appear
+- [ ] Type "focus" → "Start Focus Session" action navigates to `/pomodoro`
+- [ ] Press ESC → palette closes
 
-**Expected:**
-- [  ] New task appears at the top of "Today's Tasks"
-- [  ] Task shows medium priority dot (blue)
-- [  ] Reload page → task still appears (persisted in IndexedDB)
+## 3. Weekly Review Page
+- [ ] Navigate to `/weekly-review`
+- [ ] Stats row shows totals (0 if no sessions)
+- [ ] Bar chart renders (empty state message if no data)
+- [ ] Subject breakdown with progress bars
+- [ ] Suggestions section shows at least 1 tip
+- [ ] "Plan Next Week" button navigates to `/macros`
 
----
+## 4. Study History Page
+- [ ] Navigate to `/study-history`
+- [ ] Date range filters (7d/30d/90d/All) work
+- [ ] Subject filter pills shown
+- [ ] Sessions grouped by date
 
-## Test 3: Bridge Health Check
+## 5. Focus Timer + Session Logging
+- [ ] Go to `/pomodoro` → start a session → stop → session saved to IndexedDB
+- [ ] Return to Dashboard → Subject Tracker shows updated minutes
+- [ ] Go to Study History → session appears in list
 
-**Steps:**
-1. Open a terminal
-2. Run: `curl http://localhost:3001/health`
+## 6. Sidebar Navigation
+- [ ] "Review" group visible with "Weekly Review" and "Study History"
+- [ ] Both links navigate correctly
 
-**Expected:**
-- [  ] Response: `{"status":"ok","version":"0.1.0","openclaw_available":false,"test_mode":true,...}`
-- [  ] HTTP status: 200
-
----
-
-## Test 4: Bridge Create Reminder (Preview Mode)
-
-**Steps:**
-1. Run:
+## 7. Bridge Endpoints (curl tests)
 ```bash
-curl -X POST http://localhost:3001/api/v1/create-reminder \
+curl http://localhost:3001/health
+curl -s -X POST http://localhost:3001/api/v1/sessions \
   -H "Content-Type: application/json" \
-  -d '{"title":"QA Test Reminder","dueDate":"2025-03-20","preview":true}'
-```
-
-**Expected:**
-- [  ] Response contains `"status":"preview"`
-- [  ] Response contains `"applescript_preview"` with the AppleScript that would run
-- [  ] Response contains `"message"` about preview mode
-- [  ] No actual Reminder was created in Apple Reminders app
-
----
-
-## Test 5: Bridge Run Macro (Preview Mode)
-
-**Steps:**
-1. Run:
-```bash
-curl -X POST http://localhost:3001/api/v1/run-macro \
+  -d '{"subject":"Math","durationMinutes":45}'
+curl http://localhost:3001/api/v1/subjects/weekly-summary
+curl http://localhost:3001/api/v1/tasks/overdue
+curl -s -X POST http://localhost:3001/api/v1/schedule \
   -H "Content-Type: application/json" \
-  -d '{"macroId":"deep-work-start","params":{"topic":"Physics Review"},"preview":true}'
+  -d '{"title":"Study Math","startISO":"2026-03-07T18:00:00","endISO":"2026-03-07T19:30:00"}'
 ```
-
-**Expected:**
-- [  ] Response contains `"mode":"preview"`
-- [  ] Response contains `"macroName":"Deep Work Start"`
-- [  ] Response `"steps"` array has 3 items (create_task, run_applescript, start_pomodoro)
-- [  ] Each step shows `"status":"preview"`
-- [  ] No real tasks created, no AppleScript executed
-
----
-
-## Test 6: Bridge Create Task
-
-**Steps:**
-1. Run:
-```bash
-curl -X POST http://localhost:3001/api/v1/task \
-  -H "Content-Type: application/json" \
-  -d '{"title":"QA Bridge Task","priority":"high","subject":"Testing"}'
-```
-
-**Expected:**
-- [  ] Response contains the created task with UUID `id`
-- [  ] Response contains `"status":"active"`, `"priority":"high"`
-- [  ] HTTP status: 201
-
----
-
-## Test 7: Command Palette (⌘K)
-
-**Steps:**
-1. On the Dashboard page, press ⌘K (or Ctrl+K on non-Mac)
-
-**Expected:**
-- [  ] Modal overlay appears with search input
-- [  ] "Navigate" group shows 10 items (Dashboard, Tasks, etc.)
-- [  ] "Actions" group shows 2 items (New Task, Start Focus)
-- [  ] Typing "kan" filters to show only "Kanban Board"
-- [  ] Press ESC → modal closes
-
----
-
-## Test 8: PWA Install (Desktop Chrome)
-
-**Steps:**
-1. Open `http://localhost:5173` in Chrome
-2. Open DevTools → Application tab
-
-**Expected:**
-- [  ] Manifest section shows "Scholar OS" with correct theme color (#44A194)
-- [  ] Service Worker section shows registered worker
-- [  ] Icons section shows 192px and 512px SVG icons
-
----
-
-## Test 9: PWA Install on iPhone
-
-**Steps:**
-1. Find Mac IP: `ipconfig getifaddr en0`
-2. On iPhone Safari, open `http://<mac-ip>:5173`
-3. Tap Share → "Add to Home Screen"
-4. Tap "Add"
-5. Launch from home screen
-
-**Expected:**
-- [  ] App opens in full-screen (no Safari chrome)
-- [  ] Dashboard renders correctly
-- [  ] Quick Capture input works
-
----
-
-## Test 10: Offline Behavior
-
-**Steps:**
-1. Install PWA (Test 8 or 9)
-2. Stop the Vite dev server (Ctrl+C)
-3. Open the installed PWA
-
-**Expected:**
-- [  ] App shell loads (cached by service worker)
-- [  ] Previously created tasks still appear (from IndexedDB)
-- [  ] Bridge-dependent features show offline state
-- [  ] Note: This test is most meaningful after a production build (`npm run build`) and serving from the `dist/` folder
-
----
-
-## Test Summary
-
-| # | Test | Priority | Status |
-|---|---|---|---|
-| 1 | Dashboard loads | Critical | [  ] |
-| 2 | Quick Capture | Critical | [  ] |
-| 3 | Bridge health | Critical | [  ] |
-| 4 | Create reminder (preview) | High | [  ] |
-| 5 | Run macro (preview) | High | [  ] |
-| 6 | Bridge create task | High | [  ] |
-| 7 | Command palette ⌘K | Medium | [  ] |
-| 8 | PWA install desktop | Medium | [  ] |
-| 9 | PWA install iPhone | Medium | [  ] |
-| 10 | Offline behavior | Low | [  ] |
