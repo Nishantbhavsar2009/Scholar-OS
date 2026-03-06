@@ -1,41 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { addDays, format, differenceInDays, startOfWeek, addWeeks } from 'date-fns';
-
-const SUBJECTS = [
-    {
-        name: 'SAT Prep',
-        color: 'bg-teal',
-        bars: [
-            { label: 'Math Review', start: 0, end: 14, status: 'active' },
-            { label: 'Verbal Practice', start: 7, end: 21, status: 'planned' },
-            { label: 'Mock Tests', start: 28, end: 42, status: 'planned' },
-        ],
-    },
-    {
-        name: 'CS',
-        color: 'bg-steel',
-        bars: [
-            { label: 'Recursion Ch.7', start: 0, end: 7, status: 'done' },
-            { label: 'Final Project', start: 5, end: 28, status: 'active' },
-        ],
-    },
-    {
-        name: 'Physics',
-        color: 'bg-coral',
-        bars: [
-            { label: 'Wave Optics Lab', start: 2, end: 10, status: 'active' },
-            { label: 'Thermo Study', start: 14, end: 28, status: 'planned' },
-        ],
-    },
-    {
-        name: 'English',
-        color: 'bg-teal',
-        bars: [
-            { label: 'Essay Draft', start: 0, end: 5, status: 'done' },
-            { label: 'Final Submission', start: 10, end: 14, status: 'planned' },
-        ],
-    },
-];
+import { db } from '@/lib/db';
 
 const TOTAL_WEEKS = 10;
 const today = new Date();
@@ -43,6 +8,57 @@ const timelineStart = startOfWeek(today);
 
 export default function Timeline() {
     const [hoveredBar, setHoveredBar] = useState(null);
+    const [subjectsData, setSubjectsData] = useState([]);
+
+    useEffect(() => {
+        async function load() {
+            const allTasks = await db.tasks.toArray();
+            const allSubjects = await db.subjects?.toArray() || [];
+
+            // Map colors
+            const colorMap = {};
+            allSubjects.forEach(s => colorMap[s.name] = s.color);
+
+            // Group tasks by subject
+            const grouped = {};
+            allTasks.forEach(t => {
+                if (!t.dueDate) return; // Only plot tasks with due dates
+
+                const sub = t.subject || 'General';
+                if (!grouped[sub]) grouped[sub] = [];
+
+                const createdAt = new Date(t.createdAt || new Date());
+                const dueDate = new Date(t.dueDate);
+
+                let startDays = differenceInDays(createdAt, timelineStart);
+                let endDays = differenceInDays(dueDate, timelineStart);
+
+                // Clamp or fallback
+                if (startDays < 0) startDays = 0;
+                if (endDays <= startDays) endDays = startDays + 1;
+
+                grouped[sub].push({
+                    label: t.title,
+                    start: startDays,
+                    end: endDays,
+                    status: t.status === 'done' ? 'done' : 'active'
+                });
+            });
+
+            // Convert to array
+            const formattedSubjects = Object.keys(grouped).map((name, idx) => {
+                const colors = ['bg-teal', 'bg-coral', 'bg-steel'];
+                return {
+                    name,
+                    color: colors[idx % colors.length], // Fallback simple classes for Tailwind
+                    bars: grouped[name]
+                };
+            });
+
+            setSubjectsData(formattedSubjects);
+        }
+        load();
+    }, []);
     const weekHeaders = Array.from({ length: TOTAL_WEEKS }, (_, i) =>
         format(addWeeks(timelineStart, i), 'MMM d')
     );
@@ -82,7 +98,7 @@ export default function Timeline() {
 
                 {/* Subject Rows */}
                 <div className="space-y-3">
-                    {SUBJECTS.map((subject) => (
+                    {subjectsData.map((subject) => (
                         <div key={subject.name} className="flex items-start">
                             {/* Subject Label */}
                             <div className="w-[140px] flex-shrink-0 pr-3 pt-2">
@@ -124,6 +140,11 @@ export default function Timeline() {
                             </div>
                         </div>
                     ))}
+                    {subjectsData.length === 0 && (
+                        <p className="text-sm text-muted py-8 text-center bg-cream-dark/30 rounded-xl border border-dashed border-border mt-4">
+                            No scheduled tasks. Add tasks with due dates to see them on the timeline!
+                        </p>
+                    )}
                 </div>
 
                 {/* Legend */}

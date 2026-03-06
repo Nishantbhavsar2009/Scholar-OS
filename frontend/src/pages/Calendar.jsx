@@ -11,21 +11,13 @@ import { toast } from 'sonner';
 
 const VIEWS = ['Month', 'Week', 'Day'];
 
-const MOCK_EVENTS = [
-    { title: 'SAT Math Practice', date: new Date(), color: 'bg-teal', time: '09:00' },
-    { title: 'Physics Lab', date: new Date(), color: 'bg-coral', time: '14:00' },
-    { title: 'CS Project Review', date: addDays(new Date(), 1), color: 'bg-steel', time: '11:00' },
-    { title: 'Basketball Practice', date: addDays(new Date(), 2), color: 'bg-teal', time: '16:00' },
-    { title: 'Math Homework', date: addDays(new Date(), 3), color: 'bg-steel', time: '10:00' },
-    { title: 'English Essay Draft', date: addDays(new Date(), 5), color: 'bg-coral', time: '13:00' },
-];
-
 const HOURS = Array.from({ length: 14 }, (_, i) => i + 7); // 7 AM to 8 PM
 
 export default function CalendarPage() {
     const [view, setView] = useState('Month');
     const [current, setCurrent] = useState(new Date());
     const [tasks, setTasks] = useState([]);
+    const [events, setEvents] = useState([]);
     const [showTaskPanel, setShowTaskPanel] = useState(false);
     const [dragTask, setDragTask] = useState(null);
     const [dropTarget, setDropTarget] = useState(null);
@@ -37,7 +29,18 @@ export default function CalendarPage() {
     const [previewResult, setPreviewResult] = useState(null);
 
     useEffect(() => {
-        db.tasks.where('status').equals('active').limit(20).toArray().then(setTasks);
+        async function load() {
+            const allTasks = await db.tasks.toArray();
+            setTasks(allTasks.filter(t => t.status === 'active').slice(0, 20));
+
+            const exams = await db.exams.toArray();
+
+            setEvents([
+                ...exams.map(e => ({ title: `Exam: ${e.name}`, date: new Date(e.date), color: 'bg-coral' })),
+                ...allTasks.filter(t => t.dueDate && t.status === 'active').map(t => ({ title: t.title, date: new Date(t.dueDate), color: 'bg-steel' }))
+            ]);
+        }
+        load();
     }, []);
 
     function nav(dir) {
@@ -55,7 +58,7 @@ export default function CalendarPage() {
     const weekDays = eachDayOfInterval({ start: weekStart, end: addDays(weekStart, 6) });
 
     function getEventsForDay(date) {
-        return MOCK_EVENTS.filter((e) => isSameDay(e.date, date));
+        return events.filter((e) => isSameDay(e.date, date));
     }
 
     // ─── Drag & Drop ────────────────────────────────────────────
