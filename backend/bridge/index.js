@@ -124,20 +124,28 @@ end tell`;
             });
         }
 
-        // Execute via osascript — use execFileSync to skip shell quoting entirely
-        const { execFileSync } = await import('child_process');
-        execFileSync('osascript', ['-e', appleScript], { encoding: 'utf8' });
-
-        console.log(`[Reminder] Created: "${title}" in list "${list}"`);
+        // Respond immediately, execute osascript in background
         res.json({
-            status: 'created',
+            status: 'creating',
             title,
             list,
             dueDate: dueDate || null,
+            message: 'Reminder is being created in Apple Reminders...',
+        });
+
+        // Execute in background with timeout
+        const { execFile } = await import('child_process');
+        const child = execFile('osascript', ['-e', appleScript], { timeout: 10000 }, (err, stdout, stderr) => {
+            if (err) {
+                console.error(`[Reminder] Failed to create "${title}":`, err.message);
+                if (stderr) console.error('[Reminder] stderr:', stderr);
+            } else {
+                console.log(`[Reminder] ✅ Created: "${title}" in list "${list}"`);
+            }
         });
     } catch (err) {
         console.error('[Reminder] Error:', err.message);
-        res.status(500).json({ error: err.message, detail: err.stderr?.toString() });
+        res.status(500).json({ error: err.message });
     }
 });
 
@@ -330,7 +338,7 @@ app.post('/api/v1/execute-schedule', (req, res) => {
 
 async function start() {
     initDB();
-    app.listen(PORT, () => {
+    const server = app.listen(PORT, () => {
         console.log(`\n🎓 Scholar OS Bridge running on http://localhost:${PORT}`);
         console.log(`   Test mode: ${process.env.OPENCLAW_TEST_MODE === 'true' ? 'ON' : 'OFF'}`);
         console.log(`   Endpoints:`);
@@ -340,6 +348,14 @@ async function start() {
         console.log(`     POST /api/v1/run-macro`);
         console.log(`     POST /api/v1/macro/:id/undo\n`);
     });
+
+    // Keep the process alive (Node v25 ESM may exit otherwise)
+    setInterval(() => { }, 1 << 30);
+
+    // Graceful shutdown
+    process.on('SIGTERM', () => { server.close(); process.exit(0); });
+    process.on('SIGINT', () => { server.close(); process.exit(0); });
 }
 
 start().catch(console.error);
+

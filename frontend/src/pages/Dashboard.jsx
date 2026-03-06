@@ -75,6 +75,13 @@ export default function Dashboard() {
         setQuickInput('');
     };
 
+    const getGreeting = () => {
+        const hour = new Date().getHours();
+        if (hour < 12) return 'Good morning';
+        if (hour < 17) return 'Good afternoon';
+        return 'Good evening';
+    };
+
     return (
         <div className="min-h-screen p-4 md:p-8 lg:p-12 animate-fade-in">
             {/* Header */}
@@ -83,7 +90,7 @@ export default function Dashboard() {
                     Scholar OS
                 </p>
                 <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-ink">
-                    Good evening, Arjun 👋
+                    {getGreeting()}, Nishant 👋
                 </h1>
             </div>
 
