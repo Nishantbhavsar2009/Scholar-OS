@@ -25,13 +25,20 @@ export default function SettingsPage() {
     }
 
     async function clearAllData() {
-        if (!confirm('This will delete ALL local data (tasks, habits, sessions). Are you sure?')) return;
+        if (!confirm('This will delete ALL local data (tasks, habits, sessions, exams). \n\nClick OK to wipe the slate clean and restart the app.')) return;
+
         await db.tasks.clear();
         await db.habits.clear();
         await db.habitEntries.clear();
         await db.focusSessions.clear();
         await db.exams.clear();
-        toast.success('All local data cleared');
+        await db.subjects.clear();
+
+        toast.success('All local data cleared. Refreshing in 1s...');
+
+        setTimeout(() => {
+            window.location.reload();
+        }, 1000);
     }
 
     async function testBridge() {

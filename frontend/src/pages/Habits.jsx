@@ -19,14 +19,32 @@ export default function Habits() {
 
     async function loadHabits() {
         await seedMockDataIfEmpty();
-        const all = await db.habits.toArray();
-        setHabits(all);
-        // Mock checkins for the week
-        const mock = {};
-        all.forEach((h) => {
-            mock[h.id] = WEEKDAYS.map((_, i) => i < new Date().getDay() ? Math.random() > 0.3 : false);
+        const allHabits = await db.habits.toArray();
+        setHabits(allHabits);
+
+        // Load actual checkins
+        const weekStart = new Date();
+        weekStart.setDate(weekStart.getDate() - weekStart.getDay() + 1); // Monday
+        weekStart.setHours(0, 0, 0, 0);
+
+        const allEntries = await db.habitEntries.toArray();
+
+        const actualCheckins = {};
+        allHabits.forEach(h => actualCheckins[h.id] = Array(7).fill(false));
+
+        allEntries.forEach(entry => {
+            const entryDate = new Date(entry.date);
+            if (entryDate >= weekStart) {
+                // Determine day index (0=Mon, 6=Sun)
+                let dayIdx = entryDate.getDay() - 1;
+                if (dayIdx === -1) dayIdx = 6; // Sunday
+
+                if (actualCheckins[entry.habitId]) {
+                    actualCheckins[entry.habitId][dayIdx] = entry.completed;
+                }
+            }
         });
-        setCheckins(mock);
+        setCheckins(actualCheckins);
     }
 
     async function addHabit(e) {
@@ -42,21 +60,45 @@ export default function Habits() {
         loadHabits();
     }
 
-    function toggleCheckin(habitId, dayIdx) {
+    async function toggleCheckin(habitId, dayIdx) {
+        // Find existing entry for this day
+        const targetDate = new Date();
+        const currentDayIdx = targetDate.getDay() - 1 < 0 ? 6 : targetDate.getDay() - 1;
+        const diff = dayIdx - currentDayIdx;
+        targetDate.setDate(targetDate.getDate() + diff);
+        const dateStr = targetDate.toISOString().split('T')[0];
+
+        const existing = await db.habitEntries.where({ habitId, date: dateStr }).first();
+
+        const isCompleted = !(checkins[habitId] && checkins[habitId][dayIdx]);
+
+        if (existing) {
+            await db.habitEntries.update(existing.id, { completed: isCompleted });
+        } else {
+            await db.habitEntries.add({
+                habitId,
+                date: dateStr,
+                completed: isCompleted
+            });
+        }
+
+        // Optimistic UI update
         setCheckins((prev) => {
             const updated = { ...prev };
             const days = [...(updated[habitId] || Array(7).fill(false))];
-            days[dayIdx] = !days[dayIdx];
+            days[dayIdx] = isCompleted;
             updated[habitId] = days;
             return updated;
         });
+
+        // Recalculate streak logic could go here
     }
 
     const completionToday = habits.length > 0
         ? Math.round((habits.filter((h) => {
             const ci = checkins[h.id];
-            const todayIdx = Math.min(new Date().getDay() - 1, 6);
-            return ci && ci[todayIdx >= 0 ? todayIdx : 6];
+            const todayIdx = Math.min(new Date().getDay() - 1 < 0 ? 6 : new Date().getDay() - 1, 6);
+            return ci && ci[todayIdx];
         }).length / habits.length) * 100)
         : 0;
 
