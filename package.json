@@ -1,0 +1,19 @@
+{
+  "name": "scholar-os",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "postinstall": "node scripts/init-envs.js",
+    "dev": "concurrently -n \"bridge,frontend\" -c \"blue,green\" \"npm run dev --workspace=scholar-os-bridge\" \"npm run dev --workspace=scholar-os-frontend\"",
+    "build": "npm run build --workspace=scholar-os-frontend",
+    "test": "npm run test --workspace=scholar-os-bridge"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}
