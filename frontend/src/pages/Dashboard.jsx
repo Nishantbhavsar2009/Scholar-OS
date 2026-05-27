@@ -6,7 +6,13 @@ import {
 } from 'lucide-react';
 import { db, seedMockDataIfEmpty } from '@/lib/db';
 import TaskCard from '@/components/TaskCard';
+import QuickCaptureVoice from '@/components/QuickCaptureVoice';
+import SmartCapturePreview from '@/components/SmartCapturePreview';
+import NewTaskModal from '@/components/NewTaskModal';
+import { parseSmartTaskInput } from '@/lib/smartParser';
 import { differenceInDays, isSameDay } from 'date-fns';
+import { toast } from 'sonner';
+import { createReminder, checkBridgeHealth } from '@/lib/bridge';
 
 const SUBJECT_COLORS = {
     Physics: '#44A194', Chemistry: '#EC8F8D', Math: '#537D96',
@@ -17,6 +23,9 @@ export default function Dashboard() {
     const [tasks, setTasks] = useState([]);
     const [quickInput, setQuickInput] = useState('');
     const [sessions, setSessions] = useState([]);
+    const [showModal, setShowModal] = useState(false);
+    const [inlineParsed, setInlineParsed] = useState([]);
+    const [inlineSaving, setInlineSaving] = useState(false);
 
     // Dynamic Dashboard State
     const [stats, setStats] = useState({ hours: 0, tasks: 0, sessions: 0, completion: 0 });
@@ -93,24 +102,91 @@ export default function Dashboard() {
         load();
     }, []);
 
+    /** Reload dashboard data without full page reload (preserves dark mode) */
+    async function reloadDashboard() {
+        const allTasks = await db.tasks
+            .where('status')
+            .equals('active')
+            .limit(4)
+            .toArray();
+        setTasks(allTasks);
+    }
+
+    /** Sync a task to Apple Reminders via bridge (best-effort) */
+    async function syncToReminders(title, dueDate) {
+        try {
+            const health = await checkBridgeHealth();
+            if (health.status === 'ok') {
+                await createReminder({ title, dueDate, list: 'Scholar OS', preview: false });
+            }
+        } catch (err) {
+            console.warn('[Dashboard] Reminder sync failed:', err.message);
+        }
+    }
+
     const handleQuickCapture = async (e) => {
         e.preventDefault();
         if (!quickInput.trim()) return;
-        const id = await db.tasks.add({
-            title: quickInput.trim(),
-            priority: 'medium',
-            status: 'active',
-            dueDate: null,
-            subject: 'General',
-            tags: [],
-            createdAt: new Date().toISOString(),
-        });
-        setTasks((prev) => [
-            { id, title: quickInput.trim(), priority: 'medium', status: 'active', tags: [] },
-            ...prev,
-        ]);
-        setQuickInput('');
+
+        const { tasks: parsed } = parseSmartTaskInput(quickInput);
+
+        // Simple single task with no date → create immediately
+        if (parsed.length === 1 && !parsed[0].dueDate && !parsed[0].subject) {
+            const taskTitle = parsed[0].title || quickInput.trim();
+            const id = await db.tasks.add({
+                title: taskTitle,
+                priority: parsed[0].priority || 'medium',
+                status: 'active',
+                dueDate: null,
+                subject: 'General',
+                tags: parsed[0].tags || [],
+                createdAt: new Date().toISOString(),
+            });
+            setTasks((prev) => [
+                { id, title: taskTitle, priority: parsed[0].priority || 'medium', status: 'active', tags: parsed[0].tags || [] },
+                ...prev,
+            ]);
+            setQuickInput('');
+            // Sync to Apple Reminders
+            syncToReminders(taskTitle, null);
+            toast.success('Task created');
+            return;
+        }
+
+        // Complex input → show inline preview
+        setInlineParsed(parsed);
     };
+
+    async function saveInlineParsed() {
+        setInlineSaving(true);
+        try {
+            let count = 0;
+            for (const t of inlineParsed) {
+                if (!t.title?.trim()) continue;
+                await db.tasks.add({
+                    title: t.title.trim(),
+                    priority: t.priority || 'medium',
+                    status: 'active',
+                    dueDate: t.dueDate || null,
+                    subject: t.subject || 'General',
+                    category: 'General',
+                    tags: t.tags || [],
+                    createdAt: new Date().toISOString(),
+                });
+                // Sync each to Apple Reminders
+                syncToReminders(t.title.trim(), t.dueDate || null);
+                count++;
+            }
+            toast.success(`Created ${count} task${count !== 1 ? 's' : ''}`);
+            setInlineParsed([]);
+            setQuickInput('');
+            await reloadDashboard();
+        } catch (err) {
+            toast.error('Failed: ' + err.message);
+        } finally {
+            setInlineSaving(false);
+        }
+    }
 
     const getGreeting = () => {
         const hour = new Date().getHours();
@@ -121,6 +197,9 @@ export default function Dashboard() {
 
     return (
         <div className="min-h-screen p-4 md:p-8 lg:p-12 animate-fade-in">
+            {/* New Task Modal */}
+            <NewTaskModal open={showModal} onClose={() => setShowModal(false)} onCreated={reloadDashboard} />
+
             {/* Header */}
             <div className="mb-8">
                 <p className="text-sm font-semibold text-muted uppercase tracking-widest mb-1">
@@ -132,26 +211,54 @@ export default function Dashboard() {
             </div>
 
             {/* Quick Capture */}
-            <form onSubmit={handleQuickCapture} className="mb-8 flex gap-3">
-                <input
-                    data-testid="quick-capture"
-                    type="text"
-                    value={quickInput}
-                    onChange={(e) => setQuickInput(e.target.value)}
-                    placeholder="Quick capture: type a task and press Enter…"
-                    className="flex-1 h-12 px-4 rounded-btn bg-cream-light border border-border
-                     focus:ring-2 focus:ring-teal/20 focus:border-teal
-                     text-sm placeholder:text-muted/70 transition-all"
-                />
-                <button
-                    type="submit"
-                    data-testid="quick-capture-submit"
-                    className="h-12 px-5 rounded-btn bg-teal text-white font-semibold
-                     hover:bg-teal/90 active:scale-95 transition-all shadow-sm"
-                >
-                    <Plus size={18} />
-                </button>
-            </form>
+            <div className="mb-8">
+                <form onSubmit={handleQuickCapture} className="flex gap-3 mb-3">
+                    <input
+                        data-testid="quick-capture"
+                        type="text"
+                        value={quickInput}
+                        onChange={(e) => setQuickInput(e.target.value)}
+                        placeholder="Type naturally: 'learn english ch-1 on tuesday' and press Enter…"
+                        className="flex-1 h-12 px-4 rounded-btn bg-cream-light border border-border
+                         focus:ring-2 focus:ring-teal/20 focus:border-teal
+                         text-sm placeholder:text-muted/70 transition-all"
+                    />
+                    <button
+                        type="submit"
+                        data-testid="quick-capture-submit"
+                        className="h-12 px-5 rounded-btn bg-teal text-white font-semibold
+                         hover:bg-teal/90 active:scale-95 transition-all shadow-sm"
+                        title="Quick add"
+                    >
+                        <Plus size={18} />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setShowModal(true)}
+                        className="h-12 px-3 rounded-btn bg-cream-dark text-ink font-semibold
+                         hover:bg-cream-dark/80 active:scale-95 transition-all text-xs"
+                        title="Open full task form"
+                    >
+                        Full Form
+                    </button>
+                </form>
+
+                {/* Inline parsed preview */}
+                {inlineParsed.length > 0 && (
+                    <div className="mb-3">
+                        <SmartCapturePreview
+                            tasks={inlineParsed}
+                            onUpdate={(i, f, v) => { const next = [...inlineParsed]; next[i] = { ...next[i], [f]: v }; setInlineParsed(next); }}
+                            onRemove={(i) => setInlineParsed(prev => prev.filter((_, j) => j !== i))}
+                            onSaveAll={saveInlineParsed}
+                            onDiscard={() => { setInlineParsed([]); setQuickInput(''); }}
+                            saving={inlineSaving}
+                        />
+                    </div>
+                )}
+
+                <QuickCaptureVoice onTasksCreated={() => window.location.reload()} />
+            </div>
 
             {/* Bento Grid */}
             <div className="grid grid-cols-1 md:grid-cols-8 lg:grid-cols-12 gap-4 md:gap-6">

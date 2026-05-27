@@ -49,17 +49,34 @@ export async function createReminder(reminder) {
 }
 
 /**
- * Run a macro via the bridge.
+ * Run a macro via the bridge, falling back to offline queue.
  * @param {{ macroId: string, params?: object, preview?: boolean }} payload
  */
 export async function runMacro(payload) {
-    const res = await fetch(`${BRIDGE_URL}/api/v1/run-macro`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...payload, preview: payload.preview ?? true }),
-    });
-    if (!res.ok) throw new Error(`Failed to run macro: ${res.status}`);
-    return res.json();
+    try {
+        const res = await fetch(`${BRIDGE_URL}/api/v1/run-macro`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...payload, preview: payload.preview ?? true }),
+        });
+        if (!res.ok) throw new Error(`Failed to run macro: ${res.status}`);
+        return await res.json();
+    } catch (err) {
+        if (!payload.preview && (err.message.includes('Failed to fetch') || err.message.includes('NetworkError') || err.message.includes('Load failed'))) {
+            const { db } = await import('./db');
+            await db.macroQueue.add({
+                macroId: payload.macroId,
+                params: payload.params || {},
+                createdAt: new Date().toISOString(),
+                status: 'pending'
+            });
+            return {
+                status: 'queued_offline',
+                message: 'Bridge is offline. Action queued for later.',
+            };
+        }
+        throw err;
+    }
 }
 
 /**

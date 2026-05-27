@@ -1,0 +1,43 @@
+name: Scholar OS CI
+
+on:
+  push:
+    branches: [ "main", "dev", "feat/*" ]
+  pull_request:
+    branches: [ "main", "dev" ]
+
+jobs:
+  build_and_lint:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Use Node.js 18.x
+      uses: actions/setup-node@v3
+      with:
+        node-version: 18.x
+        cache: 'npm'
+        cache-dependency-path: '**/package-lock.json'
+
+    # Backend Setup & Tests
+    - name: Install Backend Dependencies
+      working-directory: ./backend
+      run: npm ci || npm install
+
+    - name: Run Backend Tests
+      working-directory: ./backend
+      run: npm run test
+
+    # Frontend Setup & Build
+    - name: Install Frontend Dependencies
+      working-directory: ./frontend
+      run: npm ci || npm install
+
+    - name: Run Frontend Lint
+      working-directory: ./frontend
+      run: npm run lint
+
+    - name: Build Frontend Application
+      working-directory: ./frontend
+      run: npm run build

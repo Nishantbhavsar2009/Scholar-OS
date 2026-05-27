@@ -73,6 +73,19 @@ export default function MacroStudio() {
                 body: JSON.stringify({ macroId: selected.id, params, preview: false }),
             });
             const data = await res.json();
+            
+            // Check for frontend-handled actions like reset_habits
+            if (data.steps) {
+                for (const step of data.steps) {
+                    if (step.action === 'reset_habits') {
+                        const { db } = await import('@/lib/db');
+                        await db.habits.toCollection().modify({ streak: 0 });
+                        await db.habitEntries.clear();
+                        toast.success('Habit streaks and entries reset');
+                    }
+                }
+            }
+
             setRuns((prev) => [data, ...prev]);
             toast.success(`Macro "${selected.name}" executed!`);
         } catch (err) {

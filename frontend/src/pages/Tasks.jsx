@@ -4,6 +4,7 @@ import { db, seedMockDataIfEmpty } from '@/lib/db';
 import { createReminder, checkBridgeHealth } from '@/lib/bridge';
 import { toast } from 'sonner';
 import TaskCard from '@/components/TaskCard';
+import NewTaskModal from '@/components/NewTaskModal';
 
 const FILTERS = ['All', 'Active', 'Done'];
 const PRIORITIES = ['low', 'medium', 'high'];
@@ -19,6 +20,7 @@ export default function Tasks() {
     const [expandedId, setExpandedId] = useState(null);
     const [editingId, setEditingId] = useState(null);
     const [bridgeUp, setBridgeUp] = useState(false);
+    const [showModal, setShowModal] = useState(false);
 
     // Form state
     const [form, setForm] = useState({
@@ -180,13 +182,16 @@ export default function Tasks() {
 
     return (
         <div className="p-4 md:p-8 lg:p-12 animate-fade-in max-w-5xl">
+            {/* New Task Modal */}
+            <NewTaskModal open={showModal} onClose={() => setShowModal(false)} onCreated={loadTasks} />
+
             {/* Header */}
             <div className="flex items-center justify-between mb-6">
                 <div>
                     <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-ink">Tasks</h1>
                     <p className="text-sm text-muted mt-1">{filtered.length} tasks</p>
                 </div>
-                <button onClick={openCreateForm}
+                <button onClick={() => setShowModal(true)}
                     className="h-10 px-4 rounded-btn bg-teal text-white text-sm font-semibold
                      hover:bg-teal/90 active:scale-95 transition-all shadow-sm
                      flex items-center gap-2">

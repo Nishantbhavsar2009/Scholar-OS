@@ -357,5 +357,9 @@ async function start() {
     process.on('SIGINT', () => { server.close(); process.exit(0); });
 }
 
-start().catch(console.error);
+export { app };
+
+if (process.env.NODE_ENV !== 'test') {
+    start().catch(console.error);
+}
 

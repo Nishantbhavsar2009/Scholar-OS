@@ -131,7 +131,7 @@ end tell`;
     },
 
     suggest_reschedule: async (stepData, { preview }) => {
-        const { windows = [], preferred = 'evening' } = stepData;
+        const { windows = [], preferred = 'evening', autoRescheduleOptions = {} } = stepData;
         const now = new Date();
 
         // Build concrete reschedule suggestions
@@ -170,15 +170,33 @@ end tell`;
             };
         }
 
-        // On execute: try to create Apple Reminders for rescheduled tasks
+        // On execute: actually reschedule the overdue tasks in DB and sync to Apple Reminders
+        const db = getDB();
+        const pick = suggestions.find(s => s.window.includes(preferred)) || suggestions[0];
+        
+        // Find overdue tasks (default all overdue priorities, or could be filtered)
+        const overdueTasks = db.prepare(`
+          SELECT * FROM tasks
+          WHERE status = 'active' AND due_date IS NOT NULL AND due_date < ?
+        `).all(now.toISOString());
+
         const testMode = process.env.OPENCLAW_TEST_MODE !== 'false';
-        if (!testMode) {
-            try {
-                const { execSync } = await import('child_process');
-                const pick = suggestions.find(s => s.window.includes(preferred)) || suggestions[0];
-                if (pick) {
-                    const dateObj = new Date(pick.startISO);
-                    const script = `
+        const undoTasksRevert = [];
+
+        if (pick && overdueTasks.length > 0) {
+            const newDateStr = pick.startISO;
+            const dateObj = new Date(newDateStr);
+
+            for (const task of overdueTasks) {
+                // Store original date for undo
+                undoTasksRevert.push({ taskId: task.id, originalDueDate: task.due_date });
+                // Update in DB
+                db.prepare(`UPDATE tasks SET due_date = ? WHERE id = ?`).run(newDateStr, task.id);
+
+                if (!testMode) {
+                    try {
+                        const { execSync } = await import('child_process');
+                        const script = `
 tell application "Reminders"
   set myList to list "Reminders"
   set newDate to current date
@@ -187,12 +205,15 @@ tell application "Reminders"
   set day of newDate to ${dateObj.getDate()}
   set hours of newDate to ${dateObj.getHours()}
   set minutes of newDate to ${dateObj.getMinutes()}
-  make new reminder at myList with properties {name:"Rescheduled: Overdue tasks review", due date:newDate}
+  make new reminder at myList with properties {name:"${task.title}", due date:newDate}
 end tell`;
-                    execSync(`osascript << 'APPLESCRIPT'\n${script}\nAPPLESCRIPT`);
+                        execSync(`osascript << 'APPLESCRIPT'
+${script}
+APPLESCRIPT`);
+                    } catch (err) {
+                        console.warn(`[Macros] Apple Reminders sync failed for task ${task.title}:`, err.message);
+                    }
                 }
-            } catch (err) {
-                console.warn('[Macros] Apple Reminders sync failed:', err.message);
             }
         }
 
@@ -201,8 +222,40 @@ end tell`;
             action: 'suggest_reschedule',
             preferred,
             suggestions,
+            rescheduledCount: overdueTasks.length,
             appleRemindersSync: !testMode,
-            undoHint: { type: 'delete_reminder', title: 'Rescheduled: Overdue tasks review' },
+            undoHint: { type: 'revert_task_dates', tasks: undoTasksRevert },
+        };
+    },
+
+    cleanup_tasks: (stepData, { preview }) => {
+        const { keepDays = 7 } = stepData;
+        if (preview) {
+            return { status: 'preview', action: 'cleanup_tasks', keepDays, undoHint: null };
+        }
+        
+        const db = getDB();
+        const cutoff = new Date(Date.now() - keepDays * 24 * 60 * 60 * 1000).toISOString();
+        const res = db.prepare(`DELETE FROM tasks WHERE status = 'completed' AND updated_at < ?`).run(cutoff);
+        
+        return {
+            status: 'executed',
+            action: 'cleanup_tasks',
+            deletedCount: res.changes,
+            undoHint: null, // Cannot undo deletion easily without soft deletes
+        };
+    },
+
+    reset_habits: (stepData, { preview }) => {
+        if (preview) {
+            return { status: 'preview', action: 'reset_habits', undoHint: null };
+        }
+        // Habit reset is done by the frontend Dexie DB when it sees this action in the results
+        return {
+            status: 'executed',
+            action: 'reset_habits',
+            message: 'Frontend will clear local habit entries',
+            undoHint: null,
         };
     },
 };
@@ -333,6 +386,15 @@ export async function undoMacroRun(runId) {
                     undoResults.push({ type: 'delete_task', taskId: hint.taskId, status: 'done' });
                 } else {
                     undoResults.push({ type: 'delete_task', status: 'skipped', reason: 'No taskId' });
+                }
+                break;
+            }
+            case 'revert_task_dates': {
+                if (hint.tasks && hint.tasks.length > 0) {
+                    for (const t of hint.tasks) {
+                        db.prepare('UPDATE tasks SET due_date = ? WHERE id = ?').run(t.originalDueDate, t.taskId);
+                    }
+                    undoResults.push({ type: 'revert_task_dates', updatedCount: hint.tasks.length, status: 'done' });
                 }
                 break;
             }

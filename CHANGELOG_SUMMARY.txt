@@ -12,17 +12,22 @@ IMPLEMENTED:
 8. SQLite schema — sessions + scheduled_events tables
 9. Layout sidebar — "Review" group with Weekly Review + Study History nav items
 10. Feature docs — 7 feature docs + updated test spec
+11. Pomodoro timer → auto-log session to both Dexie + bridge
+12. Calendar drag-to-slot with HTML5 drag API
+13. Apple Reminders sync for smart_overdue execute flow
+14. Offline queue UI for macroQueue when bridge is unreachable
+15. weekly_reset step handlers in macros.js (habit reset, task cleanup)
+16. Automated Jest test stubs for bridge endpoints
+17. Dark Mode full implementation (.dark CSS variants + Settings UI)
+18. Settings persistence via LocalStorage
+19. CI GitHub Actions skeleton for backend tests and frontend build
 
 ASSUMPTIONS:
 - Focus sessions saved to Dexie focusSessions (existing table) for frontend reads
 - Bridge sessions table mirrors data for API access and cross-device potential
 - Subject colors match design system tokens (teal, coral, steel, purple, yellow)
 - drag-to-calendar UX deferred to Sprint 2 (backend ready)
+- All SPs from Sprint 1, 2, and 3 are effectively completed as scoped!
 
-NEXT 6 DEV TASKS (prioritized):
-1. [HIGH] Wire Pomodoro timer completion → auto-log session to both Dexie + bridge
-2. [HIGH] Implement drag-to-slot in Calendar page with HTML5 drag API
-3. [HIGH] Add Apple Reminders sync to smart_overdue execute flow
-4. [MED] Add offline queue UI for macroQueue when bridge is unreachable
-5. [MED] Implement weekly_reset step handlers in macros.js (habit reset, task cleanup)
-6. [LOW] Add automated Jest test stubs for bridge endpoints
+NEXT DEV TASKS:
+- Wait for user feedback on the Pomodoro & macro integrations

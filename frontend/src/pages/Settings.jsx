@@ -3,16 +3,21 @@ import { Settings as SettingsIcon, Wifi, WifiOff, Shield, Database, Clock, User,
 import { toast } from 'sonner';
 import { checkBridgeHealth } from '@/lib/bridge';
 import { db } from '@/lib/db';
+import GoogleSyncSettings from '@/components/GoogleSyncSettings';
 
 export default function SettingsPage() {
     const [bridge, setBridge] = useState(null);
-    const [prefs, setPrefs] = useState({
-        name: 'Student',
-        focusDuration: 25,
-        breakDuration: 5,
-        dailyGoal: 240,
-        notifications: true,
-        sound: true,
+    const [prefs, setPrefs] = useState(() => {
+        const saved = localStorage.getItem('scholar_prefs');
+        return saved ? JSON.parse(saved) : {
+            name: 'Student',
+            focusDuration: 25,
+            breakDuration: 5,
+            dailyGoal: 240,
+            notifications: true,
+            sound: true,
+            darkMode: false,
+        };
     });
 
     useEffect(() => {
@@ -20,7 +25,14 @@ export default function SettingsPage() {
     }, []);
 
     function updatePref(key, value) {
-        setPrefs((prev) => ({ ...prev, [key]: value }));
+        setPrefs((prev) => {
+            const next = { ...prev, [key]: value };
+            localStorage.setItem('scholar_prefs', JSON.stringify(next));
+            if (key === 'darkMode') {
+                document.documentElement.classList.toggle('dark', value);
+            }
+            return next;
+        });
         toast.success('Setting updated');
     }
 
@@ -84,6 +96,16 @@ export default function SettingsPage() {
                                 className="w-full h-9 px-3 rounded-lg bg-cream border border-border text-sm
                            focus:ring-2 focus:ring-teal/20" />
                         </div>
+                        <label className="flex items-center justify-between mt-4">
+                            <span className="text-sm font-medium text-ink">Dark Mode</span>
+                            <button onClick={() => updatePref('darkMode', !prefs.darkMode)}
+                                className={`w-11 h-6 rounded-full transition-colors relative
+                  ${prefs.darkMode ? 'bg-teal' : 'bg-cream-dark'}`}>
+                                <div className={`w-5 h-5 bg-white rounded-full shadow absolute top-0.5 transition-transform
+                  ${prefs.darkMode ? 'translate-x-5.5' : 'translate-x-0.5'}`}
+                                    style={{ transform: prefs.darkMode ? 'translateX(22px)' : 'translateX(2px)' }} />
+                            </button>
+                        </label>
                     </div>
                 </section>
 
@@ -137,6 +159,9 @@ export default function SettingsPage() {
                         </label>
                     </div>
                 </section>
+
+                {/* Google Calendar Integration */}
+                <GoogleSyncSettings />
 
                 {/* Bridge Connection */}
                 <section className="card p-5">

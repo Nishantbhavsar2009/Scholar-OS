@@ -25,6 +25,12 @@ db.version(3).stores({
     macroQueue: '++id, macroId, params, createdAt, status',
 });
 
+// v4: Google Calendar sync and native events
+db.version(4).stores({
+    calendarEvents: '++id, title, startISO, endISO, source, googleEventId, syncState, conflictState',
+    googleSyncConfig: 'id, googleConnected, syncMode, lastSyncAt'
+});
+
 /**
  * Seed mock data if database is empty.
  * Called on first launch to populate the dashboard.

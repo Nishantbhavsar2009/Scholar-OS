@@ -50,10 +50,10 @@ export default function CommandPalette() {
     const quickRef = useRef(null);
     const navigate = useNavigate();
 
-    // ⌘K shortcut
+    // ⌘J shortcut
     useEffect(() => {
         function handleKeyDown(e) {
-            if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+            if ((e.metaKey || e.ctrlKey) && e.key === 'j') {
                 e.preventDefault();
                 setOpen((prev) => !prev);
             }

@@ -3,10 +3,14 @@ import { ChevronLeft, ChevronRight, GripVertical, X, Clock, ListTodo } from 'luc
 import {
     format, startOfMonth, endOfMonth, startOfWeek, endOfWeek,
     eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths,
-    addWeeks, subWeeks, addDays, subDays,
+    addWeeks, subWeeks, addDays, subDays, parseISO
 } from 'date-fns';
 import { db } from '@/lib/db';
 import { schedulePreview, scheduleExecute } from '@/lib/bridge';
+import { getSyncConfig, syncInbound, executeOutbound } from '@/lib/syncService';
+import NewEventModal from '@/components/NewEventModal';
+import SyncPreviewModal from '@/components/SyncPreviewModal';
+import EventDetailModal from '@/components/EventDetailModal';
 import { toast } from 'sonner';
 
 const VIEWS = ['Month', 'Week', 'Day'];
@@ -28,18 +32,31 @@ export default function CalendarPage() {
     const [endTime, setEndTime] = useState('10:00');
     const [previewResult, setPreviewResult] = useState(null);
 
+    const [showEventModal, setShowEventModal] = useState(false);
+    const [showSyncPreview, setShowSyncPreview] = useState(false);
+    const [selectedEvent, setSelectedEvent] = useState(null);
+    const [isSyncing, setIsSyncing] = useState(false);
+    const [syncConfig, setSyncConfig] = useState(null);
+
+    async function load() {
+        const allTasks = await db.tasks.toArray();
+        setTasks(allTasks.filter(t => t.status === 'active').slice(0, 20));
+
+        const exams = await db.exams.toArray();
+        const calEvents = await db.calendarEvents.toArray();
+
+        // Check if google sync is enabled
+        const conf = await getSyncConfig();
+        setSyncConfig(conf);
+
+        setEvents([
+            ...exams.map(e => ({ title: `Exam: ${e.name}`, date: new Date(e.date), color: 'bg-coral' })),
+            ...allTasks.filter(t => t.dueDate && t.status === 'active').map(t => ({ title: t.title, date: new Date(t.dueDate), color: 'bg-steel' })),
+            ...calEvents.map(e => ({ title: e.title, date: parseISO(e.startISO), color: e.source === 'google' ? 'bg-[#4285F4]' : 'bg-teal', source: e.source, raw: e }))
+        ]);
+    }
+
     useEffect(() => {
-        async function load() {
-            const allTasks = await db.tasks.toArray();
-            setTasks(allTasks.filter(t => t.status === 'active').slice(0, 20));
-
-            const exams = await db.exams.toArray();
-
-            setEvents([
-                ...exams.map(e => ({ title: `Exam: ${e.name}`, date: new Date(e.date), color: 'bg-coral' })),
-                ...allTasks.filter(t => t.dueDate && t.status === 'active').map(t => ({ title: t.title, date: new Date(t.dueDate), color: 'bg-steel' }))
-            ]);
-        }
         load();
     }, []);
 
@@ -121,6 +138,52 @@ export default function CalendarPage() {
         }
     }
 
+    async function handleManualSync() {
+        if (!syncConfig || !syncConfig.token) {
+            toast.error("Google Calendar disconnected. Check Settings.");
+            return;
+        }
+
+        // If outbound mapping exists, show preview first
+        if (syncConfig.syncMode === 'outbound' || syncConfig.syncMode === 'twoway') {
+            setShowSyncPreview(true);
+            return;
+        }
+
+        // Otherwise (inbound only), just execute
+        await executeManualSync();
+    }
+
+    async function executeManualSync() {
+        setShowSyncPreview(false);
+        setIsSyncing(true);
+        try {
+            let inCount = 0; let outSuccess = 0;
+            if (syncConfig.syncMode === 'inbound' || syncConfig.syncMode === 'twoway') {
+                inCount = await syncInbound(syncConfig.token, syncConfig);
+            }
+            if (syncConfig.syncMode === 'outbound' || syncConfig.syncMode === 'twoway') {
+                const targetCal = syncConfig.calendarIds[0];
+                const res = await executeOutbound(syncConfig.token, syncConfig, targetCal);
+                outSuccess = res.successCount;
+            }
+            if (inCount > 0 || outSuccess > 0) {
+                toast.success(`Sync complete: ${inCount} imported, ${outSuccess} exported`);
+            } else {
+                toast.info(`Sync complete. No new changes.`);
+            }
+            load();
+        } catch (err) {
+            if (err.message.includes('401')) {
+                toast.error("Google session expired. Please reconnect in Settings.");
+            } else {
+                toast.error("Sync failed: " + err.message);
+            }
+        } finally {
+            setIsSyncing(false);
+        }
+    }
+
     return (
         <div className="p-4 md:p-6 lg:p-8 animate-fade-in">
             {/* Header */}
@@ -142,6 +205,18 @@ export default function CalendarPage() {
                     </div>
                 </div>
                 <div className="flex items-center gap-2">
+                    {syncConfig?.googleConnected && syncConfig?.token && (
+                        <button onClick={handleManualSync} disabled={isSyncing}
+                            className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 border border-border bg-cream-light text-muted hover:text-ink
+                                        ${isSyncing ? 'opacity-50 cursor-not-allowed' : ''}`}>
+                            <span className={`w-2 h-2 rounded-full ${isSyncing ? 'bg-amber-400 animate-pulse' : 'bg-[#4285F4]'}`} />
+                            {isSyncing ? 'Syncing...' : 'Sync'}
+                        </button>
+                    )}
+                    <button onClick={() => setShowEventModal(true)}
+                        className="h-8 px-3 rounded-lg text-xs font-semibold bg-cream-dark text-ink hover:bg-border transition-all flex items-center gap-1.5 border border-border">
+                        + Event
+                    </button>
                     <button onClick={() => setShowTaskPanel(!showTaskPanel)}
                         className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5
                           ${showTaskPanel ? 'bg-teal text-white' : 'bg-cream-light border border-border text-muted hover:text-ink'}`}>
@@ -226,12 +301,14 @@ export default function CalendarPage() {
                                             </p>
                                             <div className="space-y-1">
                                                 {events.slice(0, 3).map((ev, i) => (
-                                                    <div key={i} className={`text-[10px] font-medium text-white px-2 py-1 rounded-md ${ev.color} truncate`}>
+                                                    <button key={i} onClick={() => setSelectedEvent(ev)} className={`w-full text-left text-[10px] font-medium text-white px-2 py-1 rounded-md ${ev.color} truncate hover:brightness-110 active:scale-95 transition-all outline-none`}>
                                                         {ev.title}
-                                                    </div>
+                                                    </button>
                                                 ))}
                                                 {events.length > 3 && (
-                                                    <p className="text-[10px] text-muted font-medium">+{events.length - 3} more</p>
+                                                    <div className="text-[10px] font-semibold text-muted pl-1">
+                                                        +{events.length - 3} more
+                                                    </div>
                                                 )}
                                             </div>
                                         </div>
@@ -284,9 +361,9 @@ export default function CalendarPage() {
                                                     className={`py-1 px-1 border-b border-l border-border/30 min-h-[52px] transition-colors
                                                       ${isDragOver ? 'bg-teal/10' : ''}`}>
                                                     {events.map((ev, i) => (
-                                                        <div key={i} className={`text-[10px] font-medium text-white px-1.5 py-1 rounded ${ev.color} mb-0.5`}>
+                                                        <button key={i} onClick={() => setSelectedEvent(ev)} className={`w-full text-left text-[10px] font-medium text-white px-1.5 py-1 rounded ${ev.color} mb-0.5 outline-none hover:brightness-110 active:scale-95 transition-all`}>
                                                             {ev.title}
-                                                        </div>
+                                                        </button>
                                                     ))}
                                                 </div>
                                             );
@@ -327,9 +404,9 @@ export default function CalendarPage() {
                                             </div>
                                             <div className="flex-1 py-2 px-2">
                                                 {events.map((ev, i) => (
-                                                    <div key={i} className={`text-sm font-medium text-white px-3 py-2 rounded-lg ${ev.color} mb-1`}>
+                                                    <button key={i} onClick={() => setSelectedEvent(ev)} className={`w-full text-left text-sm font-medium text-white px-3 py-2 rounded-lg ${ev.color} mb-1 outline-none hover:brightness-110 active:scale-95 transition-all`}>
                                                         {ev.title}
-                                                    </div>
+                                                    </button>
                                                 ))}
                                             </div>
                                         </div>
@@ -412,6 +489,10 @@ export default function CalendarPage() {
                     </div>
                 </div>
             )}
+
+            <NewEventModal open={showEventModal} onClose={() => setShowEventModal(false)} onCreated={load} />
+            <EventDetailModal open={!!selectedEvent} event={selectedEvent} onClose={() => setSelectedEvent(null)} onUpdated={load} />
+            <SyncPreviewModal open={showSyncPreview} onClose={() => setShowSyncPreview(false)} onConfirm={executeManualSync} />
         </div>
     );
 }

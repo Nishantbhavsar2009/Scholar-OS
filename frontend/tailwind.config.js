@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+    darkMode: 'class',
     content: [
         "./index.html",
         "./src/**/*.{js,jsx,ts,tsx}",
@@ -12,25 +13,25 @@ export default {
             },
             colors: {
                 cream: {
-                    DEFAULT: '#F4F0E4',
-                    light: '#F9F7F2',
-                    dark: '#EBE7DB',
+                    DEFAULT: 'var(--c-bg)',
+                    light: 'var(--c-card)',
+                    dark: 'color-mix(in srgb, var(--c-bg) 85%, #000 15%)',
                 },
                 teal: {
-                    DEFAULT: '#44A194',
+                    DEFAULT: 'var(--c-teal)',
                     foreground: '#FFFFFF',
                 },
                 steel: {
-                    DEFAULT: '#537D96',
+                    DEFAULT: 'var(--c-blue)',
                     foreground: '#FFFFFF',
                 },
                 coral: {
-                    DEFAULT: '#EC8F8D',
+                    DEFAULT: 'var(--c-coral)',
                     foreground: '#FFFFFF',
                 },
-                ink: '#132A2F',
-                muted: '#64748B',
-                border: 'rgba(83, 125, 150, 0.2)',
+                ink: 'var(--c-ink)',
+                muted: 'var(--c-muted)',
+                border: 'var(--c-border)',
             },
             borderRadius: {
                 card: '16px',

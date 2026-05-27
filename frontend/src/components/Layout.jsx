@@ -5,7 +5,9 @@ import {
     Settings, Search, Wifi, WifiOff, BookOpen, History,
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
-import { checkBridgeHealth } from '@/lib/bridge';
+import { checkBridgeHealth, runMacro } from '@/lib/bridge';
+import { db } from '@/lib/db';
+import { toast } from 'sonner';
 
 const NAV_GROUPS = [
     {
@@ -60,14 +62,46 @@ const MOBILE_TABS = [
 export default function Layout({ children }) {
     const location = useLocation();
     const [bridgeStatus, setBridgeStatus] = useState(null);
+    const [queueCount, setQueueCount] = useState(0);
+    const [isSyncing, setIsSyncing] = useState(false);
 
     useEffect(() => {
         checkBridgeHealth().then(setBridgeStatus).catch(() => setBridgeStatus(null));
+        db.macroQueue.count().then(setQueueCount).catch(() => setQueueCount(0));
+
         const interval = setInterval(() => {
             checkBridgeHealth().then(setBridgeStatus).catch(() => setBridgeStatus(null));
+            db.macroQueue.count().then(setQueueCount).catch(() => setQueueCount(0));
         }, 30000);
         return () => clearInterval(interval);
     }, []);
+
+    async function handleSyncQueue() {
+        if (!bridgeStatus || bridgeStatus.status !== 'ok') {
+            toast.error('Cannot sync: Bridge is offline');
+            return;
+        }
+        setIsSyncing(true);
+        try {
+            const queue = await db.macroQueue.toArray();
+            let success = 0;
+            for (const item of queue) {
+                try {
+                    await runMacro({ macroId: item.macroId, params: item.params, preview: false });
+                    await db.macroQueue.delete(item.id);
+                    success++;
+                } catch (e) {
+                    console.error('Queue item failed:', e);
+                }
+            }
+            db.macroQueue.count().then(setQueueCount);
+            if (success > 0) toast.success(`Synced ${success} actions to bridge`);
+        } catch (err) {
+            toast.error('Sync error: ' + err.message);
+        } finally {
+            setIsSyncing(false);
+        }
+    }
 
     const pageTitle = NAV_GROUPS
         .flatMap((g) => g.items)
@@ -119,19 +153,34 @@ export default function Layout({ children }) {
                     ))}
                 </nav>
 
-                {/* Bridge Status */}
-                <div className="px-4 py-3 border-t border-border">
-                    <div className="flex items-center gap-2">
-                        <div className={`w-2 h-2 rounded-full ${bridgeStatus?.status === 'ok' ? 'bg-teal animate-pulse-dot' : 'bg-muted'
+                {/* Bridge Status & Offline Queue */}
+                <div className="px-4 py-3 border-t border-border bg-cream/50 relative">
+                    <div className="flex items-center gap-2 mb-2">
+                        <div className={`w-2 h-2 rounded-full ${bridgeStatus?.status === 'ok' ? 'bg-teal animate-pulse-dot' : 'bg-coral'
                             }`} />
-                        <span className="text-[11px] font-medium text-muted">
+                        <span className="text-[11px] font-medium text-muted truncate">
                             {bridgeStatus?.status === 'ok' ? 'Bridge connected' : 'Bridge offline'}
                         </span>
                         {bridgeStatus?.status === 'ok'
-                            ? <Wifi size={12} className="text-teal ml-auto" />
-                            : <WifiOff size={12} className="text-muted ml-auto" />
+                            ? <Wifi size={12} className="text-teal ml-auto flex-shrink-0" />
+                            : <WifiOff size={12} className="text-coral ml-auto flex-shrink-0" />
                         }
                     </div>
+                    {queueCount > 0 && (
+                        <div className="flex items-center justify-between bg-coral/10 rounded-lg p-2 mt-2 border border-coral/20">
+                            <div>
+                                <p className="text-[10px] font-bold text-coral uppercase tracking-widest">{queueCount} pending</p>
+                                <p className="text-[9px] text-coral/70 leading-tight">Offline actions queued</p>
+                            </div>
+                            <button
+                                onClick={handleSyncQueue}
+                                disabled={isSyncing || bridgeStatus?.status !== 'ok'}
+                                className="h-6 px-2 rounded bg-coral text-white text-[10px] font-bold flex-shrink-0 disabled:opacity-50"
+                            >
+                                {isSyncing ? 'Syncing...' : 'Sync Now'}
+                            </button>
+                        </div>
+                    )}
                 </div>
             </aside>
 
@@ -145,7 +194,7 @@ export default function Layout({ children }) {
                      hover:bg-cream-dark transition-colors"
                     aria-label="Search"
                     onClick={() => {
-                        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }));
+                        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', metaKey: true }));
                     }}
                 >
                     <Search size={18} className="text-muted" />
